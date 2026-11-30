@@ -7,7 +7,8 @@ export const median = values => {
   const middle = Math.floor(sorted.length / 2);
   return sorted.length ? (sorted[middle] + sorted[Math.max(0, Math.ceil(sorted.length / 2) - 1)]) / 2 : null;
 };
-const easternDay = value => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
+const easternFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+const easternDay = value => easternFormat.format(new Date(value));
 const rateKey = offer => String(offer.rateName || "public").toLowerCase().replace(/\b(hot\s*deal|golfpass|discounted|special|promo)\b/g, "").replace(/[^a-z0-9]+/g, " ").trim() || "public";
 const partyKey = offer => (offer.availablePartySizes?.length ? [...offer.availablePartySizes] : [1, 2, 3, 4].filter(size => size <= offer.availablePlayers)).sort().join(",");
 const isPromotionRate = rateName => /\b(promo(?:tion)?|hot\s*deal|golfpass|discount(?:ed)?|special)\b/i.test(String(rateName));
@@ -79,18 +80,34 @@ export function mergePriceDay(previous, incoming) {
 }
 
 export function qualifyDeals(offers, history = [], now = Date.now(), sourceChecks = null) {
+  // Nov 30: same rules as before, but every per-offer search uses an index built once (it used to rescan all offers and all history for each offer)
   const today = easternDay(now);
   const checks = sourceChecks && sourceTimes(sourceChecks, now);
-  const eligible = offer => valid(offer) && (!checks || sourceTime(offer, checks));
-  const groups = new Map();
+  const memo = fn => { const cache = new Map(); return key => { if (cache.has(key)) return cache.get(key); const value = fn(key); cache.set(key, value); return value } };
+  const minutesOf = memo(parseTimeMinutes), weekday = memo(date => new Date(`${date}T12:00:00Z`).getUTCDay()), dateMs = memo(date => Date.parse(date)), leadToday = memo(date => leadBand(date, today));
+  const partyOf = memo(partySizes), regularRate = memo(isRegularCourseRate);
+  const eligibleSet = new Set(offers.filter(offer => valid(offer) && (!checks || sourceTime(offer, checks))));
+  const groups = new Map(), regularAt = new Map();
   for (const offer of offers) {
-    if (!eligible(offer)) continue;
-    const key = JSON.stringify([family(offer), offer.date, period(parseTimeMinutes(offer.time))]);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(offer);
+    const minutes = minutesOf(offer.time);
+    if (eligibleSet.has(offer)) {
+      const key = JSON.stringify([family(offer), offer.date, period(minutes)]);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(offer);
+    }
+    if (regularRate(offer.rateName)) {
+      const key = JSON.stringify([offer.course, offer.source, offer.date, minutes]);
+      if (!regularAt.has(key)) regularAt.set(key, []);
+      regularAt.get(key).push(offer);
+    }
   }
-  const historyGroups = new Map();
+  const historyGroups = new Map(), regularHistory = new Map();
   for (const row of history) {
+    if (row.observed < today && regularRate(row.rate)) {
+      const key = JSON.stringify([row.course, row.source, row.band]);
+      if (!regularHistory.has(key)) regularHistory.set(key, []);
+      regularHistory.get(key).push(row);
+    }
     if (Date.parse(row.observed) < now - dealPolicy.historyDays * dayMillis || Date.parse(row.seenAt) > now) continue;
     const key = JSON.stringify([row.course, row.source, row.rate, row.party, row.band]);
     if (!historyGroups.has(key)) historyGroups.set(key, []);
@@ -103,32 +120,30 @@ export function qualifyDeals(offers, history = [], now = Date.now(), sourceCheck
       hotDeal: isTaggedDeal(offer),
       deal: null,
     };
-    if (!eligible(offer)) return output;
-    const minutes = parseTimeMinutes(offer.time);
+    if (!eligibleSet.has(offer)) return output;
+    const minutes = minutesOf(offer.time), band = Math.floor(minutes / 15) * 15, offerDay = weekday(offer.date), offerMs = dateMs(offer.date), lead = leadToday(offer.date);
+    const sameWindow = row => weekday(row.date) === offerDay && row.lead === lead && Math.abs(dateMs(row.date) - offerMs) <= 56 * dayMillis;
     const references = [];
     if (Number.isFinite(offer.standardAllInPrice) && offer.standardAllInPrice > offer.allInPrice) references.push({ price: offer.standardAllInPrice, basis: "Same offer standard price", samples: 1 });
     const peers = groups.get(JSON.stringify([family(offer), offer.date, period(minutes)])) || [];
-    const atSameTime = peers.filter(peer => peer !== offer && parseTimeMinutes(peer.time) === minutes && peer.allInPrice > offer.allInPrice);
+    const atSameTime = peers.filter(peer => peer !== offer && minutesOf(peer.time) === minutes && peer.allInPrice > offer.allInPrice);
     if (atSameTime.length) references.push({ price: Math.min(...atSameTime.map(peer => peer.allInPrice)), basis: "Same start and comparable rate", samples: atSameTime.length });
     if (isPromotionRate(offer.rateName)) {
-      const promotionParty = partySizes(partyKey(offer));
-      const regularAtSameStart = offers.filter(peer => peer !== offer && peer.course === offer.course && peer.source === offer.source && peer.date === offer.date
-        && parseTimeMinutes(peer.time) === minutes && isRegularCourseRate(peer.rateName) && includesParty(partySizes(partyKey(peer)), promotionParty) && peer.allInPrice > offer.allInPrice);
+      const promotionParty = partyOf(partyKey(offer));
+      const regularAtSameStart = (regularAt.get(JSON.stringify([offer.course, offer.source, offer.date, minutes])) || [])
+        .filter(peer => peer !== offer && includesParty(partyOf(partyKey(peer)), promotionParty) && peer.allInPrice > offer.allInPrice);
       if (regularAtSameStart.length) references.push({ price: Math.min(...regularAtSameStart.map(peer => peer.allInPrice)), basis: "Same start regular course rate", samples: regularAtSameStart.length });
-      const historicalRegular = history.filter(row => row.course === offer.course && row.source === offer.source && isRegularCourseRate(row.rate)
-        && row.band === Math.floor(minutes / 15) * 15 && includesParty(partySizes(row.party), promotionParty) && row.observed < today
-        && new Date(`${row.date}T12:00:00Z`).getUTCDay() === new Date(`${offer.date}T12:00:00Z`).getUTCDay()
-        && row.lead === leadBand(offer.date, today) && Math.abs(Date.parse(row.date) - Date.parse(offer.date)) <= 56 * dayMillis);
+      const historicalRegular = (regularHistory.get(JSON.stringify([offer.course, offer.source, band])) || [])
+        .filter(row => includesParty(partyOf(row.party), promotionParty) && sameWindow(row));
       if (new Set(historicalRegular.map(row => row.observed)).size >= 3 && new Set(historicalRegular.map(row => row.date)).size >= 3) {
         references.push({ price: median(historicalRegular.map(row => row.median)), basis: "Historical regular course rate at same weekday and start", samples: historicalRegular.length });
       }
     }
-    const before = peers.filter(peer => parseTimeMinutes(peer.time) < minutes && minutes - parseTimeMinutes(peer.time) <= 30);
-    const after = peers.filter(peer => parseTimeMinutes(peer.time) > minutes && parseTimeMinutes(peer.time) - minutes <= 30);
+    const before = peers.filter(peer => minutesOf(peer.time) < minutes && minutes - minutesOf(peer.time) <= 30);
+    const after = peers.filter(peer => minutesOf(peer.time) > minutes && minutesOf(peer.time) - minutes <= 30);
     if (before.length && after.length) references.push({ price: Math.min(...before.map(peer => peer.allInPrice), ...after.map(peer => peer.allInPrice)), basis: "Comparable starts on both sides", samples: before.length + after.length });
-    const past = (historyGroups.get(JSON.stringify([offer.course, offer.source, rateKey(offer), partyKey(offer), Math.floor(minutes / 15) * 15])) || [])
-      .filter(row => row.observed < today && new Date(`${row.date}T12:00:00Z`).getUTCDay() === new Date(`${offer.date}T12:00:00Z`).getUTCDay()
-        && row.lead === leadBand(offer.date, today) && Math.abs(Date.parse(row.date) - Date.parse(offer.date)) <= 56 * dayMillis);
+    const past = (historyGroups.get(JSON.stringify([offer.course, offer.source, rateKey(offer), partyKey(offer), band])) || [])
+      .filter(row => row.observed < today && sameWindow(row));
     if (new Set(past.map(row => row.observed)).size >= 3 && new Set(past.map(row => row.date)).size >= 3) references.push({ price: median(past.map(row => row.median)), basis: "Same weekday, time, terms and booking window", samples: past.length });
     const reference = references.toSorted((left, right) => left.price - right.price)[0];
     if (!reference || reference.price <= offer.allInPrice) return output;
