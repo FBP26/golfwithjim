@@ -76,3 +76,10 @@ CREATE TABLE IF NOT EXISTS price_state (
   id INTEGER PRIMARY KEY CHECK (id=1),
   payload TEXT NOT NULL
 );
+-- Nov 30: compact copy of each course_price_days row (repeated text stored once per day); the 15-minute job reads these for past days
+CREATE TABLE IF NOT EXISTS course_price_compact (
+  course TEXT NOT NULL,
+  observed_day TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  PRIMARY KEY (course, observed_day)
+);
