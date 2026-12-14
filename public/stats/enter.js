@@ -301,15 +301,14 @@ function modeE() {
     const cell = h => {
       if (!planHoles(g).includes(h)) return "<td></td>";
       const e = g.scores[h] || {}, par = holeMeta(g, h).par;
-      const dots = `${e.f ? "<b></b>" : ""}${e.g === "gir" ? "<b></b>" : ""}${e.g === "sgir" ? '<b class="gg"></b>' : ""}`;
+      const dots = `${e.f ? "<b>F</b>" : ""}${e.g === "gir" ? "<b>G</b>" : ""}${e.g === "sgir" ? '<b class="gg">GG</b>' : ""}`;
       return `<td><div class="kc ${cls(e.s, par)} ${cursor.golfer === gi && cursor.hole === h ? "cur" : ""}" data-act="kcell" data-g="${gi}" data-hole="${h}">${e.s || ""}${dots ? `<i>${dots}</i>` : ""}</div></td>`;
     };
     const sum = hs => hs.reduce((s, h) => s + (g.scores[h]?.s || 0), 0) || "";
     return `<tr><td class="name">${esc(g.name)}</td>${front.map(cell).join("")}${front.length ? `<td class="tot">${sum(front)}</td>` : ""}${back.map(cell).join("")}${back.length ? `<td class="tot">${sum(back)}</td>` : ""}<td class="tot">${sum(holes)}</td></tr>`;
   }).join("");
   return `<div class="kkeys"><span><kbd>1</kbd>–<kbd>8</kbd> score, then next hole</span><span class="${p3 ? "off" : ""}"><kbd>F</kbd> fairway</span><span><kbd>G</kbd> green</span><span class="${p3 ? "off" : ""}"><kbd>S</kbd> super green</span><span><kbd>Enter</kbd> next golfer</span><span><kbd>Backspace</kbd> clear</span></div>
-    <div class="gridwrap kgrid" id="kgrid" tabindex="0" aria-label="Scorecard. Type scores here.">${`<table>${head}${parRow}${rows}</table>`}</div>
-    <div class="kdots"><span><b></b>Fairway / green</span><span><b class="gg"></b>Super green</span></div>`;
+    <div class="gridwrap kgrid" id="kgrid" tabindex="0" aria-label="Scorecard. Type scores here.">${`<table>${head}${parRow}${rows}</table>`}</div>`;
 }
 function kAdvance() {
   const g = outing.golfers[cursor.golfer], hs = planHoles(g), i = hs.indexOf(cursor.hole);
