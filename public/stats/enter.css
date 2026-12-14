@@ -57,7 +57,7 @@ main { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; }
 .dupwarn button { margin-top: 8px; font: inherit; font-weight: 700; font-size: 14px; border: 1px solid #b88a00; background: #fff; color: #4a3500; border-radius: 999px; padding: 6px 14px; min-height: 36px; cursor: pointer; }
 .kgrid { outline: none; }
 .kgrid:focus-visible .kc.cur, .kgrid:focus .kc.cur { box-shadow: 0 0 0 3px #ffcf3a; }
-.kgrid table { border-collapse: separate; border-spacing: 3px; font-variant-numeric: tabular-nums; }
+.kgrid table { width: 100%; border-collapse: separate; border-spacing: 3px; font-variant-numeric: tabular-nums; }
 .kgrid th { font-size: 12px; color: var(--muted); font-weight: 600; padding: 2px 4px; }
 .kgrid td.name { font-weight: 700; white-space: nowrap; padding-right: 8px; }
 .kgrid td.par { text-align: center; color: var(--muted); font-size: 13px; }
@@ -73,6 +73,7 @@ main { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; }
 .kkeys { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; margin: 0 0 10px; }
 .kkeys span.off { opacity: .3; }
 .kkeys kbd { font: inherit; font-weight: 700; border: 1px solid var(--line2); border-bottom-width: 3px; border-radius: 6px; padding: 0 7px; background: var(--card); }
+@media (min-width: 1400px) { .kgrid .kc { height: 64px; font-size: 26px; } .kgrid .kc i b { font-size: 13px; } .kgrid td.name, .kgrid .tot { font-size: 22px; } .kgrid th, .kgrid td.par { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .kgrid .kc.flash { animation: none; } }
 .save-bar { display: flex; gap: 10px; align-items: center; position: sticky; bottom: 0; z-index: 10; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 8px 8px 12px; box-shadow: 0 -4px 18px rgba(0,0,0,.08); margin-bottom: env(safe-area-inset-bottom); }
 .summary { display: flex; gap: 8px; font-size: 13px; overflow-x: auto; flex: 1; white-space: nowrap; scrollbar-width: none; }

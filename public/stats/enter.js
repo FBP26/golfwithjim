@@ -293,7 +293,6 @@ function modeE() {
   if (!holes.includes(cursor.hole)) cursor.hole = holes[0];
   cursor.golfer = Math.min(cursor.golfer, outing.golfers.length - 1);
   const front = holes.filter(h => h <= 9), back = holes.filter(h => h >= 10);
-  const p3 = holeMeta(outing.golfers[cursor.golfer], cursor.hole).par === 3;
   const head = `<tr><th></th>${front.map(h => `<th>${h}</th>`).join("")}${front.length ? "<th>Out</th>" : ""}${back.map(h => `<th>${h}</th>`).join("")}${back.length ? "<th>In</th>" : ""}<th>Tot</th></tr>`;
   const sumPar = hs => hs.reduce((s, h) => s + holeMeta(null, h).par, 0);
   const parRow = `<tr><td class="name muted">Par</td>${front.map(h => `<td class="par">${holeMeta(null, h).par}</td>`).join("")}${front.length ? `<td class="par">${sumPar(front)}</td>` : ""}${back.map(h => `<td class="par">${holeMeta(null, h).par}</td>`).join("")}${back.length ? `<td class="par">${sumPar(back)}</td>` : ""}<td class="par">${sumPar(holes)}</td></tr>`;
@@ -307,8 +306,7 @@ function modeE() {
     const sum = hs => hs.reduce((s, h) => s + (g.scores[h]?.s || 0), 0) || "";
     return `<tr><td class="name">${esc(g.name)}</td>${front.map(cell).join("")}${front.length ? `<td class="tot">${sum(front)}</td>` : ""}${back.map(cell).join("")}${back.length ? `<td class="tot">${sum(back)}</td>` : ""}<td class="tot">${sum(holes)}</td></tr>`;
   }).join("");
-  return `<div class="kkeys"><span><kbd>1</kbd>–<kbd>8</kbd> score, then next hole</span><span class="${p3 ? "off" : ""}"><kbd>F</kbd> fairway</span><span><kbd>G</kbd> green</span><span class="${p3 ? "off" : ""}"><kbd>S</kbd> super green</span><span><kbd>Enter</kbd> next golfer</span><span><kbd>Backspace</kbd> clear</span></div>
-    <div class="gridwrap kgrid" id="kgrid" tabindex="0" aria-label="Scorecard. Type scores here.">${`<table>${head}${parRow}${rows}</table>`}</div>`;
+  return `<div class="gridwrap kgrid" id="kgrid" tabindex="0" aria-label="Scorecard. Type scores here.">${`<table>${head}${parRow}${rows}</table>`}</div>`;
 }
 function kAdvance() {
   const g = outing.golfers[cursor.golfer], hs = planHoles(g), i = hs.indexOf(cursor.hole);
