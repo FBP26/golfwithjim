@@ -392,6 +392,7 @@ function classicMove(from, rowStep, colStep) {
 }
 function renderMode() {
   document.querySelectorAll(".mode-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.mode === mode)));
+  document.body.classList.toggle("wide", mode === "E");
   const blocker = needSetup();
   $("#mode").innerHTML = blocker || { A: modeA, B: modeB, C: modeC, D: modeD, E: modeE, F: modeF }[mode]();
   renderSummary();
