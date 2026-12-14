@@ -53,6 +53,21 @@ export function expand(data) {
   return { ...data, rounds, holes, layouts, courseInfo: courses, players };
 }
 
+// Rounds already saved that look like the one being entered: same golfer, course and date,
+// or every hole entered so far (3 or more) matching a saved round hole for hole.
+export function findDuplicates(data, { player, course, date, scores, id }) {
+  if (!data?.rounds || !player || !course) return [];
+  const mine = data.rounds.filter(r => r.id !== id && r.course === course && r.player.toLowerCase() === player.toLowerCase());
+  const out = [];
+  for (const r of mine.filter(r => r.date === date)) out.push({ round: r, why: "date" });
+  const entered = Object.entries(scores || {}).filter(([, s]) => s).map(([h, s]) => [Number(h), s]);
+  if (entered.length >= 3) for (const r of mine) {
+    if (r.date === date) continue;
+    if (entered.every(([h, s]) => r.holes.find(x => x.hole === h)?.score === s)) out.push({ round: r, why: "match", n: entered.length });
+  }
+  return out;
+}
+
 export const resultName = diff => diff <= -2 ? "eagle" : diff === -1 ? "birdie" : diff === 0 ? "par" : diff === 1 ? "bogey" : diff === 2 ? "double" : "triple";
 export const RESULTS = ["eagle", "birdie", "par", "bogey", "double", "triple"];
 export const toPar = n => n === 0 ? "E" : n > 0 ? `+${n}` : String(n);
