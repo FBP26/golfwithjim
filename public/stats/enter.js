@@ -13,7 +13,7 @@ const todayIso = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New
 
 let data = null;
 let outing = freshOuting();
-let mode = store.get("golfEntryMode") || "B";
+let mode = ["C", "E", "F"].includes(store.get("golfEntryMode")) ? store.get("golfEntryMode") : "E";
 const cursor = { golfer: 0, hole: null, down: true, seg: 0 };
 
 function freshOuting() {
