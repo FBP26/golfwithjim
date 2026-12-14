@@ -14,7 +14,7 @@ const todayIso = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New
 let data = null;
 let outing = freshOuting();
 let mode = store.get("golfEntryMode") || "B";
-const cursor = { golfer: 0, hole: null, down: true };
+const cursor = { golfer: 0, hole: null, down: true, seg: 0 };
 
 function freshOuting() {
   return { date: todayIso(), course: "", tees: "", plan: "18", golfers: [] };
@@ -68,7 +68,7 @@ function renderSetup() {
   const ready = outing.course && layout(outing.course, outing.tees).length && outing.golfers.length;
   const open = !ready || outing.setupOpen !== false;
   $("#setup").hidden = !open; $("#setup-summary").hidden = open;
-  $("#setup-line").textContent = `${outing.course} · ${outing.tees} · ${outing.plan === "18" ? "18 holes" : outing.plan === "front" ? "front 9" : "back 9"}`;
+  $("#setup-line").textContent = `${outing.course} · ${outing.tees} · ${outing.plan === "front" ? "front 9" : outing.plan === "back" ? "back 9" : `${layout(outing.course, outing.tees).length || 18} holes`}${outing.segs?.length ? ` + ${outing.segs.map((_, i) => segLabel(i + 1)).join(", ")}` : ""}`;
   $("#setup-sub").textContent = `${new Date(`${outing.date}T12:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · ${outing.golfers.map(g => g.name).join(", ")}`;
   $("#done-setup").disabled = !ready;
   $("#date").value = outing.date;
@@ -89,10 +89,31 @@ function renderSetup() {
       <button class="x" data-act="gremove" type="button" aria-label="Remove ${esc(g.name)}">×</button>
     </span>`).join("") || `<span class="muted">Add at least one golfer.</span>`;
 }
+function nearPlayer(raw) {
+  const q = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!q || !data) return null;
+  const lev = (a, b) => { const d = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { let prev = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; } } return d[b.length]; };
+  let best = null, bestD = 9;
+  for (const p of data.players) { const k = p.toLowerCase().replace(/[^a-z0-9]/g, ""); const dist = k.startsWith(q) || q.startsWith(k) ? 0.5 : lev(q, k); if (dist < bestD) { best = p; bestD = dist; } }
+  return bestD <= Math.max(1, Math.floor(q.length / 4)) + 0.5 ? best : null;
+}
+function golferHint() {
+  const el = $("#golfer-hint"), v = $("#golfer-input").value.trim(); if (!el) return;
+  if (!v || !data) { el.textContent = ""; el.className = "golfer-hint"; return; }
+  const known = data.players.find(p => p.toLowerCase() === v.toLowerCase());
+  const near = known ? null : nearPlayer(v);
+  el.className = `golfer-hint ${known ? "ok" : "new"}`;
+  el.innerHTML = known ? `✓ ${esc(known)} · existing player` : `New player: “${esc(v)}” isn’t in your history${near ? `. Did you mean <button type="button" data-near="${esc(near)}">${esc(near)}</button>?` : "."}`;
+}
 function addGolfers(text) {
   const names = text.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
   for (const raw of names) {
     const known = data?.players.find(p => p.toLowerCase() === raw.toLowerCase());
+    if (!known && data) {
+      const near = nearPlayer(raw);
+      if (near && confirm(`“${raw}” isn’t a saved player. Did you mean ${near}?\n\nOK: use ${near}\nCancel: add “${raw}” as a new player`)) { if (!outing.golfers.some(g => g.name === near)) outing.golfers.push({ name: near, tees: "", round: 1, track: true, id: uuid(), revision: null, scores: {} }); continue; }
+      if (!near && !confirm(`Add “${raw}” as a NEW player? They aren’t in your history yet.`)) continue;
+    }
     const name = known || raw;
     if (outing.golfers.some(g => g.name.toLowerCase() === name.toLowerCase())) continue;
     outing.golfers.push({ name, tees: "", round: 1, track: true, id: uuid(), revision: null, scores: {} });
@@ -288,31 +309,97 @@ function shrink(file) {
   });
 }
 
+// ---------- E · Computer grid: one card, one or more nines in play order ----------
+function segs() { return [{ course: outing.course, tees: outing.tees, plan: outing.plan }, ...(outing.segs || [])]; }
+function segLayout(si, g) { const s = segs()[si]; const t = si === 0 ? (g?.tees || s.tees) : s.tees; return layout(s.course, t).length ? layout(s.course, t) : layout(s.course, s.tees); }
+function segHoles(si, g) {
+  if (si === 0) return planHoles(g);
+  const s = segs()[si], hs = segLayout(si, g).map(h => h.hole);
+  return s.plan === "front" ? hs.filter(h => h <= 9) : s.plan === "back" ? hs.filter(h => h >= 10) : hs;
+}
+function segAllHoles(si) { const set = new Set(); for (const g of outing.golfers) for (const h of segHoles(si, g)) set.add(h); return [...set].sort((a, b) => a - b); }
+function segMeta(si, g, h) { return si === 0 ? holeMeta(g, h) : (segLayout(si, g).find(x => x.hole === h) || { hole: h, par: 4 }); }
+function segScores(g, si) { if (si === 0) return g.scores; g.segScores = g.segScores || []; return g.segScores[si - 1] || (g.segScores[si - 1] = {}); }
+function segInfo(g, si) { g.segInfo = g.segInfo || []; return g.segInfo[si - 1] || (g.segInfo[si - 1] = { id: uuid(), revision: null }); }
+function complexOf(course) { return data?.courseInfo?.get(course)?.complex || ""; }
+function shortName(course) { const c = complexOf(course); const m = c && course.match(/\(([^)]*)\)\s*$/); return m ? m[1] : course; }
+function segLabel(si) { const s = segs()[si]; const part = s.plan === "front" ? " · Front 9" : s.plan === "back" ? " · Back 9" : ""; return `${shortName(s.course)}${part}`; }
+function addOptions() {
+  const c = complexOf(outing.course);
+  if (c) return (data?.courses || []).filter(x => x.complex === c && layout(x.name, teesFor(x.name)[0]).length).map(x => ({ course: x.name, plan: "18", label: shortName(x.name) }));
+  return [{ course: outing.course, plan: "front", label: "Front 9" }, { course: outing.course, plan: "back", label: "Back 9" }, { course: outing.course, plan: "18", label: "18 more" }];
+}
+function addSeg(course, plan) {
+  const tees = teesFor(course);
+  const prev = segs().at(-1);
+  outing.segs = [...(outing.segs || []), { course, plan, tees: tees.includes(prev.tees) ? prev.tees : tees.includes(outing.tees) ? outing.tees : tees[0] || "" }];
+  saveDraft(); kRender();
+}
+function removeSeg(si) {
+  if (si === 0 || !outing.segs?.[si - 1]) return;
+  const has = outing.golfers.some(g => Object.values(g.segScores?.[si - 1] || {}).some(e => e?.s));
+  if (has && !confirm(`Remove ${segLabel(si)} and the scores entered on it?`)) return;
+  outing.segs.splice(si - 1, 1);
+  for (const g of outing.golfers) { g.segScores?.splice(si - 1, 1); g.segInfo?.splice(si - 1, 1); }
+  cursor.seg = 0; saveDraft(); kRender();
+}
+function swapSeg(i, j) {
+  const all = segs(); if (j < 0 || j >= all.length) return;
+  const [a, b] = [Math.min(i, j), Math.max(i, j)];
+  const sa = all[a], sb = all[b];
+  const put = (k, s) => { if (k === 0) { outing.course = s.course; outing.tees = s.tees; outing.plan = s.plan; } else outing.segs[k - 1] = { ...s }; };
+  put(a, sb); put(b, sa);
+  for (const g of outing.golfers) {
+    const xa = segScores(g, a), xb = segScores(g, b);
+    if (a === 0) { g.scores = xb; g.segScores[b - 1] = xa; } else { g.segScores[a - 1] = xb; g.segScores[b - 1] = xa; }
+    if (a === 0) { const ia = { id: g.id, revision: g.revision }, ib = segInfo(g, b); g.id = ib.id; g.revision = ib.revision; g.segInfo[b - 1] = ia; }
+    else { const ia = segInfo(g, a), ib = segInfo(g, b); g.segInfo[a - 1] = ib; g.segInfo[b - 1] = ia; }
+    if (a === 0 && g.tees && !teesFor(outing.course).includes(g.tees)) g.tees = "";
+    g.savedAt = null;
+  }
+  if (cursor.seg === a) cursor.seg = b; else if (cursor.seg === b) cursor.seg = a;
+  saveDraft(); renderSetup(); kRender();
+}
 function modeE() {
-  const holes = allHoles();
-  if (!holes.includes(cursor.hole)) cursor.hole = holes[0];
+  const all = segs();
+  cursor.seg = Math.min(cursor.seg || 0, all.length - 1);
   cursor.golfer = Math.min(cursor.golfer, outing.golfers.length - 1);
-  const front = holes.filter(h => h <= 9), back = holes.filter(h => h >= 10);
-  const head = `<tr><th></th>${front.map(h => `<th>${h}</th>`).join("")}${front.length ? "<th>Out</th>" : ""}${back.map(h => `<th>${h}</th>`).join("")}${back.length ? "<th>In</th>" : ""}<th>Tot</th></tr>`;
-  const sumPar = hs => hs.reduce((s, h) => s + holeMeta(null, h).par, 0);
-  const parRow = `<tr><td class="name muted">Par</td>${front.map(h => `<td class="par">${holeMeta(null, h).par}</td>`).join("")}${front.length ? `<td class="par">${sumPar(front)}</td>` : ""}${back.map(h => `<td class="par">${holeMeta(null, h).par}</td>`).join("")}${back.length ? `<td class="par">${sumPar(back)}</td>` : ""}<td class="par">${sumPar(holes)}</td></tr>`;
-  const rows = outing.golfers.map((g, gi) => {
-    const cell = h => {
-      if (!planHoles(g).includes(h)) return "<td></td>";
-      const e = g.scores[h] || {}, par = holeMeta(g, h).par;
-      const dots = `${e.f ? "<b>F</b>" : ""}${e.g === "gir" ? "<b>G</b>" : ""}${e.g === "sgir" ? '<b class="gg">GG</b>' : ""}`;
-      return `<td><div class="kc ${cls(e.s, par)} ${cursor.golfer === gi && cursor.hole === h ? "cur" : ""}" data-act="kcell" data-g="${gi}" data-hole="${h}">${e.s || ""}${dots ? `<i>${dots}</i>` : ""}</div></td>`;
-    };
-    const sum = hs => hs.reduce((s, h) => s + (g.scores[h]?.s || 0), 0) || "";
-    return `<tr><td class="name">${esc(g.name)}</td>${front.map(cell).join("")}${front.length ? `<td class="tot">${sum(front)}</td>` : ""}${back.map(cell).join("")}${back.length ? `<td class="tot">${sum(back)}</td>` : ""}<td class="tot">${sum(holes)}</td></tr>`;
+  if (!segAllHoles(cursor.seg).includes(cursor.hole)) cursor.hole = segAllHoles(cursor.seg)[0];
+  const multi = all.length > 1;
+  const blocks = all.map((s, si) => {
+    const holes = segAllHoles(si);
+    const front = s.plan === "18" && holes.length > 9 ? holes.filter(h => h <= 9) : holes, back = s.plan === "18" && holes.length > 9 ? holes.filter(h => h >= 10) : [];
+    const sumPar = hs => hs.reduce((t, h) => t + segMeta(si, null, h).par, 0);
+    const head = `<tr><th></th>${front.map(h => `<th>${h}</th>`).join("")}${back.length ? `<th>Out</th>${back.map(h => `<th>${h}</th>`).join("")}<th>In</th>` : ""}<th>Tot</th></tr>`;
+    const parRow = `<tr class="parrow"><td class="name">Par</td>${front.map(h => `<td class="par">${segMeta(si, null, h).par}</td>`).join("")}${back.length ? `<td class="par">${sumPar(front)}</td>${back.map(h => `<td class="par">${segMeta(si, null, h).par}</td>`).join("")}<td class="par">${sumPar(back)}</td>` : ""}<td class="par">${sumPar(holes)}</td></tr>`;
+    const rows = outing.golfers.map((g, gi) => {
+      const sc = segScores(g, si), mine = segHoles(si, g);
+      const cell = h => {
+        if (!mine.includes(h)) return "<td></td>";
+        const e = sc[h] || {}, par = segMeta(si, g, h).par;
+        const marks = `${e.f ? '<b class="mf">F</b>' : ""}${e.g === "gir" ? '<b class="mg">G</b>' : ""}${e.g === "sgir" ? '<b class="mgg">GG</b>' : ""}`;
+        const cur = cursor.seg === si && cursor.golfer === gi && cursor.hole === h;
+        return `<td><div class="kc ${cls(e.s, par)} ${cur ? "cur" : ""}" data-act="kcell" data-seg="${si}" data-g="${gi}" data-hole="${h}"><span class="ks">${e.s || ""}</span><span class="km">${marks}</span></div></td>`;
+      };
+      const sum = hs => hs.reduce((t, h) => t + (sc[h]?.s || 0), 0) || "";
+      return `<tr><td class="name">${esc(g.name)}</td>${front.map(cell).join("")}${back.length ? `<td class="tot">${sum(front)}</td>${back.map(cell).join("")}<td class="tot">${sum(back)}</td>` : ""}<td class="tot">${sum(holes)}</td></tr>`;
+    }).join("");
+    const tees = teesFor(s.course);
+    const ctl = multi ? `<span class="segctl"><button type="button" data-act="segmove" data-seg="${si}" data-dir="-1" ${si === 0 ? "disabled" : ""} aria-label="Played earlier">▲</button><button type="button" data-act="segmove" data-seg="${si}" data-dir="1" ${si === all.length - 1 ? "disabled" : ""} aria-label="Played later">▼</button>${si > 0 ? `<button type="button" data-act="segdel" data-seg="${si}" aria-label="Remove ${esc(segLabel(si))}">×</button>` : ""}</span>` : "";
+    const teeSel = si > 0 && tees.length > 1 ? `<select data-act="segtees" data-seg="${si}" aria-label="Tees">${tees.map(t => `<option ${t === s.tees ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>` : `<span class="muted">${esc(s.tees)}</span>`;
+    return `<div class="segblock"><div class="seghead"><b>${multi ? `${si + 1}. ` : ""}${esc(segLabel(si))}</b>${teeSel}${ctl}</div><table>${head}${parRow}${rows}</table></div>`;
   }).join("");
-  return `<div class="gridwrap kgrid" id="kgrid" tabindex="0" aria-label="Scorecard. Type scores here.">${`<table>${head}${parRow}${rows}</table>`}</div>`;
+  const grand = multi ? `<div class="grand">${outing.golfers.map(g => { let s = 0, p = 0, n = 0; all.forEach((_, si) => { const sc = segScores(g, si); for (const h of segHoles(si, g)) if (sc[h]?.s) { s += sc[h].s; p += segMeta(si, g, h).par; n++; } }); return `<span><b>${esc(g.name)}</b> ${n ? `${s} (${toPar(s - p)}) · ${n} holes` : "—"}</span>`; }).join("")}</div>` : "";
+  const adds = addOptions();
+  return `<div class="gridwrap kgrid" id="kgrid" tabindex="0" aria-label="Scorecard. Type scores here.">${blocks}</div>${grand}
+    <div class="addnine"><span>Played more holes?</span>${adds.map(o => `<button type="button" class="btn" data-act="segadd" data-course="${esc(o.course)}" data-plan="${o.plan}">+ ${esc(o.label)}</button>`).join("")}</div>`;
 }
 function kAdvance() {
-  const g = outing.golfers[cursor.golfer], hs = planHoles(g), i = hs.indexOf(cursor.hole);
-  if (i < hs.length - 1) cursor.hole = hs[i + 1];
-  else if (cursor.golfer < outing.golfers.length - 1) { cursor.golfer++; cursor.hole = planHoles(outing.golfers[cursor.golfer])[0]; }
-  else toast("Last box. Press Save when you're done.");
+  const g = outing.golfers[cursor.golfer], hs = segHoles(cursor.seg, g), i = hs.indexOf(cursor.hole);
+  if (i < hs.length - 1) { cursor.hole = hs[i + 1]; return; }
+  if (cursor.seg < segs().length - 1) { cursor.seg++; cursor.hole = segHoles(cursor.seg, g)[0]; return; }
+  if (cursor.golfer < outing.golfers.length - 1) { cursor.golfer++; cursor.seg = 0; cursor.hole = segHoles(0, outing.golfers[cursor.golfer])[0]; return; }
+  toast("Last box. Press Save when you're done.");
 }
 function kRender() { renderMode(); $("#kgrid")?.focus({ preventScroll: true }); }
 document.addEventListener("paste", event => {
@@ -320,30 +407,40 @@ document.addEventListener("paste", event => {
   const g = outing.golfers[cursor.golfer]; if (!g) return;
   const nums = event.clipboardData.getData("text").split(/[\s,\t|]+/).filter(Boolean).flatMap(t => /^\d{2,}$/.test(t) ? t.split("") : [t]).map(Number);
   if (!nums.length) return; event.preventDefault();
-  const hs = planHoles(g); let i = hs.indexOf(cursor.hole);
-  for (const n of nums) { const h = hs[i]; if (!h) break; if (n >= 1 && n <= holeMeta(g, h).par + 3) { entry(g, h).s = n; } i++; }
+  let si = cursor.seg, hs = segHoles(si, g), i = hs.indexOf(cursor.hole);
+  for (const n of nums) {
+    if (i >= hs.length) { si++; if (si >= segs().length) break; hs = segHoles(si, g); i = 0; }
+    const h = hs[i]; if (n >= 1 && n <= segMeta(si, g, h).par + 3) { const sc = segScores(g, si); (sc[h] = sc[h] || {}).s = n; } i++;
+  }
   g.savedAt = null; saveDraft(); kRender();
 });
 document.addEventListener("keydown", event => {
   if (mode !== "E" || event.target.id !== "kgrid") return;
   const g = outing.golfers[cursor.golfer]; if (!g) return;
-  const hole = cursor.hole, par = holeMeta(g, hole).par, k = event.key;
+  const si = cursor.seg, hole = cursor.hole, par = segMeta(si, g, hole).par, k = event.key, sc = segScores(g, si);
+  const e = sc[hole] || (sc[hole] = {});
   if (/^[0-9]$/.test(k)) {
     event.preventDefault();
     const s = Number(k);
     if (s < 1 || s > par + 3) { const c = document.querySelector(".kc.cur"); if (c) { c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash"); } return; }
-    if (!setScore(g, hole, s)) return;
-    kAdvance(); kRender(); return;
+    e.s = s; g.savedAt = null; saveDraft(); kAdvance(); kRender(); return;
   }
   const lk = k.toLowerCase();
-  if (lk === "f" || lk === "g" || lk === "s") { event.preventDefault(); if (!g.track) { g.track = true; renderSetup(); } toggleMark(g, hole, lk === "s" ? "sg" : lk); kRender(); return; }
-  const hs = planHoles(g), i = hs.indexOf(hole);
-  if (k === "ArrowRight") { if (i < hs.length - 1) cursor.hole = hs[i + 1]; }
-  else if (k === "ArrowLeft") { if (i > 0) cursor.hole = hs[i - 1]; }
-  else if (k === "ArrowDown") { if (cursor.golfer < outing.golfers.length - 1) cursor.golfer++; }
-  else if (k === "ArrowUp") { if (cursor.golfer > 0) cursor.golfer--; }
-  else if (k === "Enter") { if (cursor.golfer < outing.golfers.length - 1) { cursor.golfer++; cursor.hole = planHoles(outing.golfers[cursor.golfer])[0]; } else toast("Last golfer. Press Save when you're done."); }
-  else if (k === "Backspace" || k === "Delete") { delete g.scores[hole]; g.savedAt = null; saveDraft(); }
+  if (lk === "f" || lk === "g" || lk === "s") {
+    event.preventDefault();
+    if (!g.track) { g.track = true; renderSetup(); }
+    if (lk === "f" && par !== 3) e.f = !e.f;
+    if (lk === "g") e.g = e.g === "gir" ? null : "gir";
+    if (lk === "s" && par !== 3) e.g = e.g === "sgir" ? null : "sgir";
+    g.savedAt = null; saveDraft(); kRender(); return;
+  }
+  const hs = segHoles(si, g), i = hs.indexOf(hole);
+  if (k === "ArrowRight") { if (i < hs.length - 1) cursor.hole = hs[i + 1]; else if (si < segs().length - 1) { cursor.seg++; cursor.hole = segHoles(cursor.seg, g)[0]; } }
+  else if (k === "ArrowLeft") { if (i > 0) cursor.hole = hs[i - 1]; else if (si > 0) { cursor.seg--; cursor.hole = segHoles(cursor.seg, g).at(-1); } }
+  else if (k === "ArrowDown") { if (cursor.golfer < outing.golfers.length - 1) cursor.golfer++; else if (si < segs().length - 1) { cursor.seg++; cursor.golfer = 0; cursor.hole = segHoles(cursor.seg, outing.golfers[0])[0]; } }
+  else if (k === "ArrowUp") { if (cursor.golfer > 0) cursor.golfer--; else if (si > 0) { cursor.seg--; cursor.golfer = outing.golfers.length - 1; cursor.hole = segHoles(cursor.seg, outing.golfers.at(-1))[0]; } }
+  else if (k === "Enter") { if (cursor.golfer < outing.golfers.length - 1) { cursor.golfer++; cursor.seg = 0; cursor.hole = segHoles(0, outing.golfers[cursor.golfer])[0]; } else toast("Last golfer. Press Save when you're done."); }
+  else if (k === "Backspace" || k === "Delete") { delete sc[hole]; g.savedAt = null; saveDraft(); }
   else return;
   event.preventDefault(); kRender();
 });
@@ -399,11 +496,15 @@ function renderMode() {
 }
 function dupKey(g) { return `${outing.date}|${outing.course}|${g.name}`; }
 function dupMessages(g) {
-  if (!data || g.revision || g.dupOk === dupKey(g)) return [];
-  const scores = Object.fromEntries(Object.entries(g.scores).map(([h, e]) => [h, e?.s]));
-  return findDuplicates(data, { player: g.name, course: outing.course, date: outing.date, scores, id: g.id }).map(d =>
-    d.why === "date" ? `${g.name} already has a round saved at ${outing.course} on ${fmtDate(outing.date)} (${d.round.score}).`
-      : `${g.name}'s first ${d.n} holes match the round saved on ${fmtDate(d.round.date)} (${d.round.score}).`);
+  if (!data || g.dupOk === dupKey(g)) return [];
+  return segs().flatMap((s, si) => {
+    const info = si === 0 ? g : segInfo(g, si);
+    if (info.revision || !s.course) return [];
+    const scores = Object.fromEntries(Object.entries(segScores(g, si)).map(([h, e]) => [h, e?.s]));
+    return findDuplicates(data, { player: g.name, course: s.course, date: outing.date, scores, id: info.id }).map(d =>
+      d.why === "date" ? `${g.name} already has a round saved at ${s.course} on ${fmtDate(outing.date)} (${d.round.score}).`
+        : `${g.name}'s first ${d.n} holes on ${shortName(s.course)} match the round saved on ${fmtDate(d.round.date)} (${d.round.score}).`);
+  });
 }
 function renderDup() {
   const el = $("#dupwarn"); if (!el) return;
@@ -413,7 +514,8 @@ function renderDup() {
 }
 function renderSummary() {
   renderDup();
-  $("#summary").innerHTML = outing.golfers.map(g => `<span><b>${esc(g.name)}</b> ${esc(totals(g).label)}${g.savedAt ? " ✓" : ""}</span>`).join("") || `<span class="muted">Drafts save on this device automatically.</span>`;
+  const lab = g => { if (!outing.segs?.length) return totals(g).label; let s = 0, p = 0, n = 0; segs().forEach((_, si) => { const sc = segScores(g, si); for (const h of segHoles(si, g)) if (sc[h]?.s) { s += sc[h].s; p += segMeta(si, g, h).par; n++; } }); return n ? `${s} (${toPar(s - p)}) thru ${n}` : "no scores yet"; };
+  $("#summary").innerHTML = outing.golfers.map(g => `<span><b>${esc(g.name)}</b> ${esc(lab(g))}${g.savedAt ? " ✓" : ""}</span>`).join("") || `<span class="muted">Drafts save on this device automatically.</span>`;
 }
 
 // ---------- events ----------
@@ -434,7 +536,10 @@ document.addEventListener("click", event => {
   if (act === "mark") { toggleMark(g, hole, el.dataset.m); renderMode(); }
   if (act === "clear") { delete g.scores[hole]; saveDraft(); renderMode(); }
   if (act === "cell") { cursor.golfer = gi; cursor.hole = hole; renderMode(); }
-  if (act === "kcell") { cursor.golfer = gi; cursor.hole = hole; kRender(); }
+  if (act === "kcell") { cursor.seg = Number(el.dataset.seg) || 0; cursor.golfer = gi; cursor.hole = hole; kRender(); }
+  if (act === "segadd") addSeg(el.dataset.course, el.dataset.plan);
+  if (act === "segmove") swapSeg(Number(el.dataset.seg), Number(el.dataset.seg) + Number(el.dataset.dir));
+  if (act === "segdel") removeSeg(Number(el.dataset.seg));
   if (act === "dupok") { for (const x of outing.golfers) if (dupMessages(x).length) x.dupOk = dupKey(x); saveDraft(); }
   if (act === "dir") { cursor.down = el.dataset.down === "1"; renderMode(); }
   if (act === "key") keypad(el.dataset.k);
@@ -536,7 +641,7 @@ document.addEventListener("change", event => {
 document.addEventListener("click", event => {
   const el = event.target.closest("[data-act=pickgolfer]"); if (el) return;
 });
-$("#mode").addEventListener("change", event => { if (event.target.dataset.act === "pickgolfer") { cursor.golfer = Number(event.target.value); cursor.hole = null; renderMode(); } });
+$("#mode").addEventListener("change", event => { if (event.target.dataset.act === "segtees") { outing.segs[Number(event.target.dataset.seg) - 1].tees = event.target.value; saveDraft(); kRender(); return; } if (event.target.dataset.act === "pickgolfer") { cursor.golfer = Number(event.target.value); cursor.hole = null; renderMode(); } });
 document.querySelector(".mode-tabs").addEventListener("click", event => { const b = event.target.closest("[data-mode]"); if (!b) return; mode = b.dataset.mode; store.set("golfEntryMode", mode); renderMode(); });
 
 $("#date").addEventListener("change", e => { outing.date = e.target.value; saveDraft(); });
@@ -551,8 +656,10 @@ $("#course").addEventListener("change", e => {
 });
 $("#tees").addEventListener("change", e => { outing.tees = e.target.value; saveDraft(); renderSetup(); renderMode(); });
 $("#plan").addEventListener("change", e => { outing.plan = e.target.value; cursor.hole = null; saveDraft(); renderMode(); });
-$("#golfer-input").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addGolfers(e.target.value); e.target.value = ""; } });
-$("#add-golfer").addEventListener("click", () => { addGolfers($("#golfer-input").value); $("#golfer-input").value = ""; });
+$("#golfer-input").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addGolfers(e.target.value); e.target.value = ""; golferHint(); } });
+$("#golfer-input").addEventListener("input", golferHint);
+$("#golfer-hint")?.addEventListener("click", e => { const b = e.target.closest("[data-near]"); if (b) { $("#golfer-input").value = b.dataset.near; golferHint(); $("#golfer-input").focus(); } });
+$("#add-golfer").addEventListener("click", () => { addGolfers($("#golfer-input").value); $("#golfer-input").value = ""; golferHint(); });
 $("#golfer-picks").addEventListener("click", e => {
   const b = e.target.closest("[data-pick]"); if (!b) return;
   const name = b.dataset.pick, i = outing.golfers.findIndex(g => g.name.toLowerCase() === name.toLowerCase());
@@ -568,7 +675,7 @@ $("#new-outing").addEventListener("click", () => {
   const unsaved = outing.golfers.some(g => g.dirty !== false && Object.keys(g.scores).length && !g.savedAt);
   if (unsaved && !confirm("Start over? Unsaved scores on this device will be cleared.")) return;
   const keep = { course: outing.course, tees: outing.tees };
-  outing = { ...freshOuting(), ...keep, setupOpen: true }; cursor.hole = null; cursor.golfer = 0; scanRows = null; store.del("golfQuickText"); saveDraft(); renderSetup(); renderMode();
+  outing = { ...freshOuting(), ...keep, segs: [], setupOpen: true }; cursor.hole = null; cursor.golfer = 0; scanRows = null; store.del("golfQuickText"); saveDraft(); renderSetup(); renderMode();
 });
 function lastTees(course) { const r = data?.rounds.filter(x => x.course === course && x.player === "Jim").at(-1); return r?.holes[0]?.tees; }
 
@@ -583,23 +690,29 @@ function getKey() {
   });
 }
 function buildRounds() {
-  return outing.golfers.map(g => {
-    const holes = planHoles(g).filter(h => g.scores[h]?.s).map(h => {
-      const e = g.scores[h], par = holeMeta(g, h).par;
-      const c = g.cond?.[h], base = baseMeta(g, h);
-      const extra = c && (c.par !== base.par || c.yards !== base.yards) ? { par: c.par, length: c.yards ?? null, condition_note: c.note || "" } : {};
-      return { hole: h, tees: holeTees(g, h), score: e.s, fir: g.track && par !== 3 ? Boolean(e.f) : null, green: g.track ? (e.g || "miss") : null, ...extra };
+  const all = segs();
+  const order = all.length > 1 ? `${all.reduce((n, _, si) => n + segAllHoles(si).length, 0)} holes: ${all.map((_, si) => segLabel(si)).join(" → ")}` : "";
+  return outing.golfers.flatMap(g => all.map((s, si) => {
+    const sc = segScores(g, si);
+    const holes = segHoles(si, g).filter(h => sc[h]?.s).map(h => {
+      const e = sc[h], par = segMeta(si, g, h).par;
+      let extra = {};
+      if (si === 0) { const c = g.cond?.[h], base = baseMeta(g, h); if (c && (c.par !== base.par || c.yards !== base.yards)) extra = { par: c.par, length: c.yards ?? null, condition_note: c.note || "" }; }
+      return { hole: h, tees: si === 0 ? holeTees(g, h) : s.tees, score: e.s, fir: g.track && par !== 3 ? Boolean(e.f) : null, green: g.track ? (e.g || "miss") : null, ...extra };
     });
-    return { golfer: g, payload: { id: g.id, revision: g.revision, played_on: outing.date, player: g.name, course: outing.course, round_number: g.round, notes: g.notes || "", holes } };
-  }).filter(r => r.payload.holes.length);
+    const info = si === 0 ? g : segInfo(g, si);
+    const round = (g.round || 1) + all.slice(0, si).filter(x => x.course === s.course).length;
+    const notes = [g.notes || "", order].filter(Boolean).join(" · ");
+    return { golfer: g, si, expected: segHoles(si, g).length, par: h => segMeta(si, g, h).par, payload: { id: info.id, revision: info.revision, played_on: outing.date, player: g.name, course: s.course, round_number: round, notes, holes } };
+  })).filter(r => r.payload.holes.length);
 }
 $("#save").addEventListener("click", async () => {
   const status = $("#status");
   const rounds = buildRounds();
   if (!outing.course || !rounds.length) { status.textContent = "Nothing to save yet."; return; }
-  const partial = rounds.filter(r => r.payload.holes.length < planHoles(r.golfer).length).map(r => `${r.golfer.name} (${r.payload.holes.length} holes)`);
+  const partial = rounds.filter(r => r.payload.holes.length < r.expected).map(r => `${r.golfer.name} ${shortName(r.payload.course)} (${r.payload.holes.length} holes)`);
   if (partial.length && !confirm(`Save partial rounds for ${partial.join(", ")}?`)) return;
-  const eagles = rounds.flatMap(r => r.payload.holes.filter(h => h.score <= holeMeta(r.golfer, h.hole).par - 2).map(h => `${r.golfer.name} ${h.score} on hole ${h.hole}`));
+  const eagles = rounds.flatMap(r => r.payload.holes.filter(h => h.score <= r.par(h.hole) - 2).map(h => `${r.golfer.name} ${h.score} on hole ${h.hole}`));
   if (eagles.length && !confirm(`Double-check: eagle or better for ${eagles.join(", ")}. Save?`)) return;
   const key = await getKey(); if (!key) return;
   status.textContent = `Saving ${rounds.length} round${rounds.length > 1 ? "s" : ""}…`;
@@ -609,7 +722,10 @@ $("#save").addEventListener("click", async () => {
     const body = await res.json().catch(() => ({}));
     if (res.status === 401) { store.del(KEY_KEY); throw new Error("Wrong passcode. Try saving again."); }
     if (!res.ok) throw new Error(body.details?.length ? body.details.map(d => d.error).join(" · ") : body.error || `HTTP ${res.status}`);
-    for (const saved of body.saved) { const g = outing.golfers.find(x => x.id === saved.id); if (g) { g.revision = saved.revision; g.savedAt = new Date().toISOString(); } }
+    for (const saved of body.saved) for (const g of outing.golfers) {
+      if (g.id === saved.id) { g.revision = saved.revision; g.savedAt = new Date().toISOString(); }
+      (g.segInfo || []).forEach(x => { if (x?.id === saved.id) { x.revision = saved.revision; g.savedAt = new Date().toISOString(); } });
+    }
     saveDraft();
     status.textContent = `Saved ${body.saved.length} round${body.saved.length > 1 ? "s" : ""}. You can keep editing; saving again updates them. For another course or day, tap New round at the top.`;
     toast("Saved ✓");
