@@ -318,7 +318,10 @@ function segHoles(si, g) {
   return s.plan === "front" ? hs.filter(h => h <= 9) : s.plan === "back" ? hs.filter(h => h >= 10) : hs;
 }
 function segAllHoles(si) { const set = new Set(); for (const g of outing.golfers) for (const h of segHoles(si, g)) set.add(h); return [...set].sort((a, b) => a - b); }
-function segMeta(si, g, h) { return si === 0 ? holeMeta(g, h) : (segLayout(si, g).find(x => x.hole === h) || { hole: h, par: 4 }); }
+function segBase(si, g, h) { return si === 0 ? baseMeta(g, h) : (segLayout(si, g).find(x => x.hole === h) || { hole: h, par: 4 }); }
+function condMap(g, si) { if (!g) return {}; if (si === 0) return g.cond || (g.cond = {}); g.segCond = g.segCond || []; return g.segCond[si - 1] || (g.segCond[si - 1] = {}); }
+function segMeta(si, g, h) { if (si === 0) return holeMeta(g, h); const b = segBase(si, g, h), c = g?.segCond?.[si - 1]?.[h]; return c ? { ...b, par: c.par ?? b.par, yards: c.yards === undefined ? b.yards : c.yards } : b; }
+let kedit = null;
 function segScores(g, si) { if (si === 0) return g.scores; g.segScores = g.segScores || []; return g.segScores[si - 1] || (g.segScores[si - 1] = {}); }
 function segInfo(g, si) { g.segInfo = g.segInfo || []; return g.segInfo[si - 1] || (g.segInfo[si - 1] = { id: uuid(), revision: null }); }
 function complexOf(course) { return data?.courseInfo?.get(course)?.complex || ""; }
@@ -340,7 +343,7 @@ function removeSeg(si) {
   const has = outing.golfers.some(g => Object.values(g.segScores?.[si - 1] || {}).some(e => e?.s));
   if (has && !confirm(`Remove ${segLabel(si)} and the scores entered on it?`)) return;
   outing.segs.splice(si - 1, 1);
-  for (const g of outing.golfers) { g.segScores?.splice(si - 1, 1); g.segInfo?.splice(si - 1, 1); }
+  for (const g of outing.golfers) { g.segScores?.splice(si - 1, 1); g.segInfo?.splice(si - 1, 1); g.segCond?.splice(si - 1, 1); }
   cursor.seg = 0; saveDraft(); kRender();
 }
 function swapSeg(i, j) {
@@ -352,6 +355,7 @@ function swapSeg(i, j) {
   for (const g of outing.golfers) {
     const xa = segScores(g, a), xb = segScores(g, b);
     if (a === 0) { g.scores = xb; g.segScores[b - 1] = xa; } else { g.segScores[a - 1] = xb; g.segScores[b - 1] = xa; }
+    { const ca = condMap(g, a), cb = condMap(g, b); if (a === 0) { g.cond = cb; g.segCond[b - 1] = ca; } else { g.segCond[a - 1] = cb; g.segCond[b - 1] = ca; } }
     if (a === 0) { const ia = { id: g.id, revision: g.revision }, ib = segInfo(g, b); g.id = ib.id; g.revision = ib.revision; g.segInfo[b - 1] = ia; }
     else { const ia = segInfo(g, a), ib = segInfo(g, b); g.segInfo[a - 1] = ib; g.segInfo[b - 1] = ia; }
     if (a === 0 && g.tees && !teesFor(outing.course).includes(g.tees)) g.tees = "";
@@ -369,9 +373,11 @@ function modeE() {
   const blocks = all.map((s, si) => {
     const holes = segAllHoles(si);
     const front = s.plan === "18" && holes.length > 9 ? holes.filter(h => h <= 9) : holes, back = s.plan === "18" && holes.length > 9 ? holes.filter(h => h >= 10) : [];
-    const sumPar = hs => hs.reduce((t, h) => t + segMeta(si, null, h).par, 0);
+    const sumPar = hs => hs.reduce((t, h) => t + segMeta(si, outing.golfers[0], h).par, 0);
     const head = `<tr><th></th>${front.map(h => `<th>${h}</th>`).join("")}${back.length ? `<th>Out</th>${back.map(h => `<th>${h}</th>`).join("")}<th>In</th>` : ""}<th>Tot</th></tr>`;
-    const parRow = `<tr class="parrow"><td class="name">Par</td>${front.map(h => `<td class="par">${segMeta(si, null, h).par}</td>`).join("")}${back.length ? `<td class="par">${sumPar(front)}</td>${back.map(h => `<td class="par">${segMeta(si, null, h).par}</td>`).join("")}<td class="par">${sumPar(back)}</td>` : ""}<td class="par">${sumPar(holes)}</td></tr>`;
+    const g0 = outing.golfers[0];
+    const pc = h => { const c = condMap(g0, si)[h]; const m = segMeta(si, g0, h); return `<td class="par kpar ${c ? "chg" : ""} ${kedit?.si === si && kedit.hole === h ? "on" : ""}" data-act="kpar" data-seg="${si}" data-hole="${h}" title="${c ? esc(c.note || "Temporary change") : "Click to change par or yards for this day"}">${m.par}${c ? "*" : ""}</td>`; };
+    const parRow = `<tr class="parrow"><td class="name">Par</td>${front.map(pc).join("")}${back.length ? `<td class="par">${sumPar(front)}</td>${back.map(pc).join("")}<td class="par">${sumPar(back)}</td>` : ""}<td class="par">${sumPar(holes)}</td></tr>`;
     const rows = outing.golfers.map((g, gi) => {
       const sc = segScores(g, si), mine = segHoles(si, g);
       const cell = h => {
@@ -387,7 +393,16 @@ function modeE() {
     const tees = teesFor(s.course);
     const ctl = multi ? `<span class="segctl"><button type="button" data-act="segmove" data-seg="${si}" data-dir="-1" ${si === 0 ? "disabled" : ""} aria-label="Played earlier">▲</button><button type="button" data-act="segmove" data-seg="${si}" data-dir="1" ${si === all.length - 1 ? "disabled" : ""} aria-label="Played later">▼</button>${si > 0 ? `<button type="button" data-act="segdel" data-seg="${si}" aria-label="Remove ${esc(segLabel(si))}">×</button>` : ""}</span>` : "";
     const teeSel = si > 0 && tees.length > 1 ? `<select data-act="segtees" data-seg="${si}" aria-label="Tees">${tees.map(t => `<option ${t === s.tees ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>` : `<span class="muted">${esc(s.tees)}</span>`;
-    return `<div class="segblock"><div class="seghead"><b>${multi ? `${si + 1}. ` : ""}${esc(segLabel(si))}</b>${teeSel}${ctl}</div><table>${head}${parRow}${rows}</table></div>`;
+    let ed = "";
+    if (kedit?.si === si) {
+      const h = kedit.hole, b = segBase(si, g0, h), c = condMap(g0, si)[h] || {};
+      ed = `<div class="kedit"><b>Hole ${h} this day</b><span class="muted">Normally par ${b.par}${b.yards ? `, ${b.yards} yds` : ""}</span>
+        <label>Par<input id="ke-par" type="number" min="3" max="6" value="${c.par ?? b.par}"></label>
+        <label>Yards<input id="ke-yds" type="number" min="1" max="1000" value="${c.yards === undefined ? b.yards ?? "" : c.yards ?? ""}"></label>
+        <label class="grow">Reason<input id="ke-note" maxlength="300" value="${esc(c.note || "Under repair")}"></label>
+        <button type="button" class="btn primary" data-act="keapply">Apply to everyone</button>${c.par !== undefined || c.yards !== undefined ? `<button type="button" class="btn" data-act="keclear">Back to normal</button>` : ""}<button type="button" class="btn" data-act="kecancel">Cancel</button></div>`;
+    }
+    return `<div class="segblock"><div class="seghead"><b>${multi ? `${si + 1}. ` : ""}${esc(segLabel(si))}</b>${teeSel}${ctl}</div>${ed}<table>${head}${parRow}${rows}</table></div>`;
   }).join("");
   const grand = multi ? `<div class="grand">${outing.golfers.map(g => { let s = 0, p = 0, n = 0; all.forEach((_, si) => { const sc = segScores(g, si); for (const h of segHoles(si, g)) if (sc[h]?.s) { s += sc[h].s; p += segMeta(si, g, h).par; n++; } }); return `<span><b>${esc(g.name)}</b> ${n ? `${s} (${toPar(s - p)}) · ${n} holes` : "—"}</span>`; }).join("")}</div>` : "";
   const adds = addOptions();
@@ -538,6 +553,21 @@ document.addEventListener("click", event => {
   if (act === "cell") { cursor.golfer = gi; cursor.hole = hole; renderMode(); }
   if (act === "kcell") { cursor.seg = Number(el.dataset.seg) || 0; cursor.golfer = gi; cursor.hole = hole; kRender(); }
   if (act === "segadd") addSeg(el.dataset.course, el.dataset.plan);
+  if (act === "kpar") { const si = Number(el.dataset.seg); kedit = kedit?.si === si && kedit.hole === hole ? null : { si, hole }; renderMode(); $("#ke-par")?.focus(); }
+  if (act === "kecancel") { kedit = null; kRender(); }
+  if (act === "keclear" && kedit) { for (const x of outing.golfers) { delete condMap(x, kedit.si)[kedit.hole]; x.savedAt = null; } kedit = null; saveDraft(); kRender(); }
+  if (act === "keapply" && kedit) {
+    const par = Number($("#ke-par").value), yv = $("#ke-yds").value.trim(), yards = yv ? Number(yv) : null, note = $("#ke-note").value.trim();
+    if (!(par >= 3 && par <= 6)) { toast("Par must be 3 to 6."); return; }
+    for (const x of outing.golfers) {
+      if (!segHoles(kedit.si, x).includes(kedit.hole)) continue;
+      const b = segBase(kedit.si, x, kedit.hole), m = condMap(x, kedit.si);
+      if (par === b.par && (yards ?? null) === (b.yards ?? null)) delete m[kedit.hole];
+      else m[kedit.hole] = { par, yards, note: note || "Temporary change" };
+      x.savedAt = null;
+    }
+    kedit = null; saveDraft(); kRender();
+  }
   if (act === "segmove") swapSeg(Number(el.dataset.seg), Number(el.dataset.seg) + Number(el.dataset.dir));
   if (act === "segdel") removeSeg(Number(el.dataset.seg));
   if (act === "dupok") { for (const x of outing.golfers) if (dupMessages(x).length) x.dupOk = dupKey(x); saveDraft(); }
@@ -697,7 +727,8 @@ function buildRounds() {
     const holes = segHoles(si, g).filter(h => sc[h]?.s).map(h => {
       const e = sc[h], par = segMeta(si, g, h).par;
       let extra = {};
-      if (si === 0) { const c = g.cond?.[h], base = baseMeta(g, h); if (c && (c.par !== base.par || c.yards !== base.yards)) extra = { par: c.par, length: c.yards ?? null, condition_note: c.note || "" }; }
+      const c = condMap(g, si)[h], base = segBase(si, g, h);
+      if (c && ((c.par ?? base.par) !== base.par || (c.yards !== undefined && c.yards !== base.yards))) extra = { par: c.par ?? base.par, length: c.yards === undefined ? base.yards ?? null : c.yards, condition_note: c.note || "Temporary change" };
       return { hole: h, tees: si === 0 ? holeTees(g, h) : s.tees, score: e.s, fir: g.track && par !== 3 ? Boolean(e.f) : null, green: g.track ? (e.g || "miss") : null, ...extra };
     });
     const info = si === 0 ? g : segInfo(g, si);

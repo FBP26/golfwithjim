@@ -77,6 +77,15 @@ main { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; }
 .kgrid .kc.flash { animation: kflash .5s; }
 @keyframes kflash { 40% { background: #ffb3b3; } }
 .kgrid .tot { font-weight: 800; text-align: center; min-width: 44px; font-size: 20px; }
+.kgrid td.kpar { cursor: pointer; border-radius: 6px; }
+.kgrid td.kpar:hover { background: var(--bg); }
+.kgrid td.kpar.chg { color: #b85c00; font-weight: 800; background: #fff1c2; }
+.kgrid td.kpar.on { outline: 2px solid #ffcf3a; }
+.kedit { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; background: #fff7df; border: 1px solid #e0a800; border-radius: 10px; padding: 10px 12px; margin: 0 4px 6px; color: #3a2a00; }
+.kedit label { display: flex; flex-direction: column; font-size: 13px; font-weight: 600; }
+.kedit label.grow { flex: 1 1 200px; }
+.kedit input { font: inherit; font-size: 16px; padding: 6px 8px; border: 1px solid #c9a24a; border-radius: 8px; min-height: 40px; width: 90px; background: #fff; color: #1b1b1b; }
+.kedit label.grow input { width: 100%; }
 .grand { display: flex; flex-wrap: wrap; gap: 8px; font-size: 15px; }
 .grand span { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; }
 .addnine { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

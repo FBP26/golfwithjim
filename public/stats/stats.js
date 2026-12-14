@@ -69,7 +69,7 @@ function scorecard(r) {
   const mark = h => `${h.fir ? "F" : ""}${h.green === "gir" ? "G" : h.green === "sgir" ? "SG" : ""}`;
   const block = hs => hs.length ? `<tr><th>Hole</th>${cells(hs, h => `<th>${h.hole}</th>`)}<th>${hs[0].hole <= 9 ? "OUT" : "IN"}</th></tr>
     <tr><th>Par</th>${cells(hs, h => `<td>${h.par}</td>`)}<td>${sum(hs, "par")}</td></tr>
-    <tr><th>${esc(r.player)}</th>${cells(hs, h => `<td class="r-${resultName(h.diff)}" title="${h.condition ? esc(h.condition) : ""}">${h.score}</td>`)}<td><b>${sum(hs, "score")}</b></td></tr>
+    <tr><th>${esc(r.player)}</th>${cells(hs, h => `<td class="r-${resultName(h.diff)}" title="${h.condition ? esc(h.condition) : ""}">${h.score}${h.condition ? "*" : ""}</td>`)}<td><b>${sum(hs, "score")}</b></td></tr>
     ${hs.some(h => h.fir != null || h.green != null) ? `<tr><th>F/G</th>${cells(hs, h => `<td>${mark(h)}</td>`)}<td></td></tr>` : ""}` : "";
   return `<div><b>${fmtDate(r.date)}</b> · ${esc(r.course)} · ${esc(r.tees)} · ${r.score} (${toPar(r.score - r.par)})${r.count < 18 ? ` · ${r.count} holes` : ""}<table class="scorecard">${block(front)}${block(back)}</table>${partnersLine(r)}</div>`;
 }
@@ -212,7 +212,7 @@ function courseView() {
   const compare = [...new Set(rounds.map(r => r.course))].map(c => { const hs = holesOf(rounds.filter(r => r.course === c)); return { c, n: hs.length, rounds: rounds.filter(r => r.course === c).length, over: avg(hs.map(h => h.diff)), acc: accuracy(hs) }; }).filter(x => x.n >= 18).sort((a, b) => a.over - b.over);
   if (!pick) return card("Course", "", `<p class="muted">No rounds for these filters.</p>`);
   const cr = rounds.filter(r => r.course === pick), holes = holesOf(cr);
-  const holeRows = [...new Set(holes.map(h => h.hole))].sort((a, b) => a - b).map(n => { const hs = holes.filter(h => h.hole === n); return { label: n, hole: n, par: Math.round(avg(hs.map(h => h.par))), hs, c: resultCounts(hs), over: avg(hs.map(h => h.diff)), yards: hs[0]?.yards, hcp: hs[0]?.handicap }; });
+  const holeRows = [...new Set(holes.map(h => h.hole))].sort((a, b) => a - b).map(n => { const hs = holes.filter(h => h.hole === n && !h.condition); return { label: n, hole: n, par: Math.round(avg(hs.map(h => h.par))), hs, c: resultCounts(hs), over: avg(hs.map(h => h.diff)), yards: hs[0]?.yards, hcp: hs[0]?.handicap }; });
   const ranked = holeRows.slice().sort((a, b) => b.over - a.over);
   const who = [...new Set(cr.map(r => r.player))].map(p => { const rs = cr.filter(r => r.player === p); const hs = holesOf(rs); return { p, n: rs.length, over: avg(hs.map(h => h.diff)), best: Math.min(...rs.filter(r => r.full).map(r => r.score)) }; }).filter(x => x.n >= 2).sort((a, b) => a.over - b.over).slice(0, 15);
   const acc = accuracy(holes);
@@ -236,8 +236,8 @@ function notebook() {
 
 function holesView() {
   const holes = holesOf(filteredRounds());
-  const byNumber = Array.from({ length: 18 }, (_, i) => ({ label: i + 1, c: resultCounts(holes.filter(h => h.hole === i + 1)) }));
-  const byHcp = Array.from({ length: 18 }, (_, i) => { const hs = holes.filter(h => h.handicap === i + 1); return { label: `${i + 1}`, hs, over: avg(hs.map(h => h.diff)), c: resultCounts(hs) }; }).filter(x => x.hs.length);
+  const byNumber = Array.from({ length: 18 }, (_, i) => ({ label: i + 1, c: resultCounts(holes.filter(h => h.hole === i + 1 && !h.condition)) }));
+  const byHcp = Array.from({ length: 18 }, (_, i) => { const hs = holes.filter(h => h.handicap === i + 1 && !h.condition); return { label: `${i + 1}`, hs, over: avg(hs.map(h => h.diff)), c: resultCounts(hs) }; }).filter(x => x.hs.length);
   const great = holes.filter(h => h.diff < 0).sort((a, b) => a.diff - b.diff || b.round.date.localeCompare(a.round.date));
   return `<div class="two">${card("By hole number", "Results on holes 1–18 across every course.", heatTable(byNumber, RESULTS, (r, k) => r.c[k], { first: "Hole" }))}
       ${card("By hole handicap", "Average over par by the hole's handicap (1 = hardest on the card). Is the card right?", hbars(byHcp.map(r => ({ label: `Hcp ${r.label}`, v: Math.max(0, r.over), note: `+${fmt(r.over, 2)} · ${r.hs.length}` }))))}</div>
