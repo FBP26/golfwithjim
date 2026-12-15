@@ -26,9 +26,7 @@ function teesFor(course) { return [...(data?.layouts.get(course)?.keys() || [])]
 function layout(course, tees) { return data?.layouts.get(course)?.get(tees) || []; }
 function planHoles(golfer) {
   const holes = layout(outing.course, golfer?.tees || outing.tees).map(h => h.hole);
-  if (outing.plan === "front") return holes.filter(h => h <= 9);
-  if (outing.plan === "back") return holes.filter(h => h >= 10);
-  return holes;
+  return holes; // the whole card; whatever holes get scores are the holes played
 }
 function holeTees(golfer, hole) { return golfer?.holeTees?.[hole] || golfer?.tees || outing.tees; }
 function baseMeta(golfer, hole) { return layout(outing.course, holeTees(golfer, hole)).find(h => h.hole === hole) || layout(outing.course, golfer?.tees || outing.tees).find(h => h.hole === hole) || { hole, par: 4 }; }
@@ -68,7 +66,7 @@ function renderSetup() {
   const ready = outing.course && layout(outing.course, outing.tees).length && outing.golfers.length;
   const open = !ready || outing.setupOpen !== false;
   $("#setup").hidden = !open; $("#setup-summary").hidden = open;
-  $("#setup-line").textContent = `${outing.course} · ${outing.tees} · ${outing.plan === "front" ? "front 9" : outing.plan === "back" ? "back 9" : `${layout(outing.course, outing.tees).length || 18} holes`}${outing.segs?.length ? ` + ${outing.segs.map((_, i) => segLabel(i + 1)).join(", ")}` : ""}`;
+  $("#setup-line").textContent = `${outing.course} · ${outing.tees}${outing.segs?.length ? ` + ${outing.segs.map((_, i) => segLabel(i + 1)).join(", ")}` : ""}`;
   $("#setup-sub").textContent = `${new Date(`${outing.date}T12:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · ${outing.golfers.map(g => g.name).join(", ")}`;
   $("#done-setup").disabled = !ready;
   $("#date").value = outing.date;
@@ -79,7 +77,6 @@ function renderSetup() {
   $("#golfer-picks").innerHTML = picks.map(p => `<button type="button" data-pick="${esc(p)}" aria-pressed="${on(p)}">${on(p) ? "✓ " : ""}${esc(p)}</button>`).join("");
   const tees = teesFor(outing.course);
   $("#tees").innerHTML = tees.length ? tees.map(t => `<option ${t === outing.tees ? "selected" : ""}>${esc(t)}</option>`).join("") : `<option value="">Pick a course first</option>`;
-  $("#plan").value = outing.plan;
   $("#golfers").innerHTML = outing.golfers.map((g, i) => `
     <span class="golfer-chip" data-i="${i}">
       <strong>${esc(g.name)}</strong>
@@ -310,7 +307,7 @@ function shrink(file) {
 }
 
 // ---------- E · Computer grid: one card, one or more nines in play order ----------
-function segs() { return [{ course: outing.course, tees: outing.tees, plan: outing.plan }, ...(outing.segs || [])]; }
+function segs() { return [{ course: outing.course, tees: outing.tees, plan: "18" }, ...(outing.segs || [])]; }
 function segLayout(si, g) { const s = segs()[si]; const t = si === 0 ? (g?.tees || s.tees) : s.tees; return layout(s.course, t).length ? layout(s.course, t) : layout(s.course, s.tees); }
 function segHoles(si, g) {
   if (si === 0) return planHoles(g);
@@ -331,7 +328,7 @@ function addOptions() {
   const c = complexOf(outing.course);
   const sibs = c ? (data?.courses || []).filter(x => x.complex === c && layout(x.name, teesFor(x.name)[0]).length) : [];
   if (sibs.length > 1) return (data?.courses || []).filter(x => x.complex === c && layout(x.name, teesFor(x.name)[0]).length).map(x => ({ course: x.name, plan: "18", label: shortName(x.name) }));
-  return [{ course: outing.course, plan: "front", label: "Front 9" }, { course: outing.course, plan: "back", label: "Back 9" }, { course: outing.course, plan: "18", label: "18 more" }];
+  return [{ course: outing.course, plan: "18", label: `More holes at ${shortName(outing.course)}` }];
 }
 function addSeg(course, plan) {
   const tees = teesFor(course);
@@ -351,7 +348,7 @@ function swapSeg(i, j) {
   const all = segs(); if (j < 0 || j >= all.length) return;
   const [a, b] = [Math.min(i, j), Math.max(i, j)];
   const sa = all[a], sb = all[b];
-  const put = (k, s) => { if (k === 0) { outing.course = s.course; outing.tees = s.tees; outing.plan = s.plan; } else outing.segs[k - 1] = { ...s }; };
+  const put = (k, s) => { if (k === 0) { outing.course = s.course; outing.tees = s.tees; } else outing.segs[k - 1] = { ...s }; };
   put(a, sb); put(b, sa);
   for (const g of outing.golfers) {
     const xa = segScores(g, a), xb = segScores(g, b);
@@ -698,7 +695,6 @@ $("#course").addEventListener("change", e => {
   saveDraft(); renderSetup(); renderMode();
 });
 $("#tees").addEventListener("change", e => { outing.tees = e.target.value; saveDraft(); renderSetup(); renderMode(); });
-$("#plan").addEventListener("change", e => { outing.plan = e.target.value; cursor.hole = null; saveDraft(); renderMode(); });
 $("#golfer-input").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addGolfers(e.target.value); e.target.value = ""; golferHint(); } });
 $("#golfer-input").addEventListener("input", golferHint);
 $("#golfer-hint")?.addEventListener("click", e => { const b = e.target.closest("[data-near]"); if (b) { $("#golfer-input").value = b.dataset.near; golferHint(); $("#golfer-input").focus(); } });
@@ -754,7 +750,8 @@ $("#save").addEventListener("click", async () => {
   const status = $("#status");
   const rounds = buildRounds();
   if (!outing.course || !rounds.length) { status.textContent = "Nothing to save yet."; return; }
-  const partial = rounds.filter(r => r.payload.holes.length < r.expected).map(r => `${r.golfer.name} ${shortName(r.payload.course)} (${r.payload.holes.length} holes)`);
+  const fullNine = hs => { const set = new Set(hs.map(h => h.hole)); const nine = a => [...Array(9)].every((_, i) => set.has(a + i)); return hs.length === 9 && (nine(1) || nine(10)); };
+  const partial = rounds.filter(r => r.payload.holes.length < r.expected && !fullNine(r.payload.holes)).map(r => `${r.golfer.name} ${shortName(r.payload.course)} (${r.payload.holes.length} holes)`);
   if (partial.length && !confirm(`Save partial rounds for ${partial.join(", ")}?`)) return;
   const eagles = rounds.flatMap(r => r.payload.holes.filter(h => h.score <= r.par(h.hole) - 2).map(h => `${r.golfer.name} ${h.score} on hole ${h.hole}`));
   if (eagles.length && !confirm(`Double-check: eagle or better for ${eagles.join(", ")}. Save?`)) return;
