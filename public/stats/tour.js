@@ -241,11 +241,13 @@ function withTraces(g, course) {
   const base = g ? g.holes.filter(h => !t[h.n]) : [];
   return { ...(g || { course }), holes: [...base, ...ns.map(n => ({ n, line: t[n], f: [], mine: true }))].sort((a, b) => a.n - b.n) };
 }
-let zoomCtl = null;
+// The map is larger than its window (so it can turn), so the zoom buttons sit on the window instead.
 function setMovable(on) {
   for (const k of ["dragging", "touchZoom", "scrollWheelZoom", "doubleClickZoom"]) on ? map[k].enable() : map[k].disable();
-  zoomCtl ??= L.control.zoom({ position: "topright" });
-  if (on && !zoomCtl._map) zoomCtl.addTo(map); else if (!on && zoomCtl._map) zoomCtl.remove();
+  let z = $("#t-zoom");
+  if (!z) { z = document.createElement("div"); z.id = "t-zoom"; z.innerHTML = `<button type="button" aria-label="Zoom in">+</button><button type="button" aria-label="Zoom out">−</button>`;
+    z.firstChild.onclick = () => map.zoomIn(0.75); z.lastChild.onclick = () => map.zoomOut(0.75); $("#t-view").append(z); }
+  z.hidden = !on;
 }
 function traceStart() {
   const info = D.courseInfo.get(state.course), prev = geo?.holes.find(h => h.n === state.hole - 1), any = geo?.holes[0];
