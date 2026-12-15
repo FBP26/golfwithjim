@@ -200,7 +200,22 @@ async function courseGeo(course) {
   const g = withTraces(await loadGeo(course), course);
   return g && nineCourse(course) ? { ...g, holes: g.holes.filter(h => h.n <= 9) } : g;
 }
-async function pickCourse(course) { state.course = course; trace = null; geo = await courseGeo(course); render(); }
+// Esri has sharp imagery to zoom 19 in most of the US but only to 17-18 in some places (Costa Rica, Mexico...).
+// Past that it sends a small grey "Map data not yet available" tile, so find the deepest real zoom for each course.
+const nativeCache = new Map();
+async function nativeZoom(lat, lon) {
+  const tile = z => { const n = 2 ** z, r = lat * Math.PI / 180; return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)}/${Math.floor((lon + 180) / 360 * n)}`; };
+  for (const z of [19, 18, 17]) { try { const b = await (await fetch(tile(z))).blob(); if (b.size > 4000) return z; } catch { return 19; } }
+  return 16;
+}
+async function setNativeZoom(course, g) {
+  const p = g?.holes?.[0]?.line?.at(-1) || [Number(D.courseInfo.get(course)?.Latitude), Number(D.courseInfo.get(course)?.Longitude)];
+  if (!p[0]) return;
+  if (!nativeCache.has(course)) nativeCache.set(course, await nativeZoom(p[0], p[1]));
+  const z = nativeCache.get(course);
+  if (tiles.options.maxNativeZoom !== z) { tiles.options.maxNativeZoom = z; tiles.redraw(); }
+}
+async function pickCourse(course) { state.course = course; trace = null; geo = await courseGeo(course); await setNativeZoom(course, geo); render(); }
 
 // ---------- drawing a hole yourself (for holes nobody has mapped yet) ----------
 // Drawings are kept on this device; "Send to Claude" copies them so they can be added for everyone.
