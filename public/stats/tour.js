@@ -177,7 +177,7 @@ function render() {
       ${s.hs.length ? `<div class="kp3"><div><b>${s.avg.toFixed(2)}</b><span>avg score</span></div><div><b>${s.over >= 0 ? "+" : ""}${s.over.toFixed(2)}</b><span>vs par</span></div><div><b>${s.hs.length}</b><span>times played</span></div></div>
       ${resultBar(s.c, s.hs.length)}
       <div class="kp3">${h.par > 3 ? `<div><b>${pct(s.fir)}</b><span>fairways${s.firN ? ` (${s.firN})` : ""}</span></div>` : ""}<div><b>${pct(s.gir)}</b><span>greens in reg</span></div><div><b>${s.gg}</b><span>super greens</span></div></div>
-      ${birdies.length ? `<h4>Birdies or better (${birdies.length})</h4><ul class="blist">${birdies.slice(0, 8).map(x => `<li><b>${esc(x.round.player)}</b> ${x.score} · ${fmtDate(x.round.date)}</li>`).join("")}</ul>` : `<p class="muted">No birdies here yet.</p>`}` : `<p class="muted">No scores on this hole yet${state.player ? ` for ${esc(state.player)}` : ""}.</p>`}
+      ${birdies.length ? `<h4>Birdies or better (${birdies.length})</h4><ul class="blist">${birdies.slice(0, 8).map(x => `<li><b>${esc(x.round.player)}</b> · ${fmtDate(x.round.date)}</li>`).join("")}</ul>` : `<p class="muted">No birdies here yet.</p>`}` : `<p class="muted">No scores on this hole yet${state.player ? ` for ${esc(state.player)}` : ""}.</p>`}
     </section>`;
 }
 const ordinal = n => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || "th"}`;
@@ -209,7 +209,7 @@ addEventListener("resize", () => { clearTimeout(window.__rt); window.__rt = setT
   const c = cachedData(); if (c) D = expand(c);
   try { D = await loadData(); } catch { if (!D) { $("#t-side").innerHTML = `<p class="notice warn">Couldn't load the golf data.</p>`; return; } }
   const plays = new Map(); for (const r of D.rounds) plays.set(r.course, (plays.get(r.course) || 0) + 1);
-  const courses = [...D.layouts.keys()].sort((a, b) => (plays.get(b) || 0) - (plays.get(a) || 0) || a.localeCompare(b));
+  const courses = [...D.layouts.keys()].sort((a, b) => a.localeCompare(b));
   const withMap = courses.filter(c => index.has(c)), without = courses.filter(c => !index.has(c));
   $("#t-course").innerHTML = `<optgroup label="With hole maps">${withMap.map(c => `<option>${esc(c)}</option>`).join("")}</optgroup><optgroup label="Stats only (no hole map yet)">${without.map(c => `<option>${esc(c)}</option>`).join("")}</optgroup>`;
   const counts = new Map(); for (const r of D.rounds) counts.set(r.player, (counts.get(r.player) || 0) + 1);
