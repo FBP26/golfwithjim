@@ -287,7 +287,7 @@ function renderReview(r) {
   $("#check-count").textContent = `(${ch.length})`;
   $("#checks").innerHTML = ch.length ? ch.map((c) => `<button type="button" data-hole="${c.h}">${esc(c.text)}</button>`).join("") : `<p class="none">Nothing odd.</p>`;
   const last = d.cur.p >= d.players.length - 1;
-  $("#save-next").textContent = last ? "New round: other course or day" : `Next: ${d.players[d.cur.p + 1]}`;
+  $("#save-next").textContent = last ? "New round" : `Next: ${d.players[d.cur.p + 1]}`;
   $("#after").hidden = last; // on the last golfer the big button is the new-round button
   $("#save-state").textContent = r.saved ? `Saved${r.number > 1 ? " as round " + r.number : ""}. Changes save automatically.` : "Saves automatically.";
 }
