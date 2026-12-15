@@ -20,9 +20,8 @@
       <div class="setup-grid">
         <label class="field">Course name<input name="course" required></label>
         <label class="field">Tees<input name="tees" required placeholder="White"></label>
-        <label class="field">Holes<select name="count"><option value="18">18</option><option value="front">Front 9</option><option value="back">Back 9</option></select></label>
       </div>
-      <p class="muted">Type one row of the card at a time, in hole order. Use the number pad's <b>.</b> (or a space) between numbers. Pars can be typed straight through, like <code>443545434</code>.</p>
+      <p class="muted">Type one row of the card at a time, in hole order. Use the number pad's <b>.</b> (or a space) between numbers. Pars can be typed straight through, like <code>443545434</code>. Enter 9 pars for a 9-hole course, 18 for 18.</p>
       <div class="cf-rows">
         <label class="field">Pars<input name="pars" inputmode="decimal" autocomplete="off" placeholder="4 4 3 5 4 5 4 3 4"></label>
         <label class="field">Handicaps <span class="opt">(optional)</span><input name="hcps" inputmode="decimal" autocomplete="off" placeholder="7 1 15 3 11 9 5 17 13"></label>
@@ -47,6 +46,6 @@
     <div class="row"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok">Save passcode</button></div>
   </form>
 </dialog>
-<script type="module" src="course.js?v=20261214d"></script>
+<script type="module" src="course.js?v=20261214e"></script>
 </body>
 </html>

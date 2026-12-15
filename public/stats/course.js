@@ -20,7 +20,8 @@ function fillLists() {}
 
 // Add a course: one card row at a time (pars, then handicaps, then yards), with OUT/IN/TOT totals and checks to compare to the card.
 const cf = $("#course-form");
-const cfHoles = () => { const v = cf.elements.count.value; return v === "front" ? [1,2,3,4,5,6,7,8,9] : v === "back" ? [10,11,12,13,14,15,16,17,18] : Array.from({ length: 18 }, (_, i) => i + 1); };
+// 9 pars = a 9-hole course (holes 1–9); more = 18 holes. No dropdown needed.
+const cfHoles = () => Array.from({ length: cfNums("pars").length > 9 ? 18 : 9 }, (_, i) => i + 1);
 function cfNums(name) {
   const v = cf.elements[name].value.trim();
   if (name === "pars" && /^\d+$/.test(v)) return [...v].map(Number); // typed straight through
@@ -35,11 +36,10 @@ for (const name of ["pars", "hcps", "yards"]) {
     cfRender();
   });
 }
-cf.elements.count.addEventListener("change", cfRender);
 function cfCheck() {
   const holes = cfHoles(), n = holes.length, pars = cfNums("pars"), hcps = cfNums("hcps"), yards = cfNums("yards");
   const errs = [], warns = [], oks = [];
-  if (pars.length !== n) errs.push(`Pars: ${pars.length} of ${n} entered.`);
+  if (pars.length !== n) errs.push(`Pars: ${pars.length} entered. Enter 9 for a 9-hole course or 18 for 18.`);
   pars.forEach((p, i) => { if (!(p >= 3 && p <= 6)) errs.push(`Hole ${holes[i] ?? "?"}: par ${p} doesn't look right.`); else if (p === 6) warns.push(`Hole ${holes[i]}: par 6? Very rare (Meadows Farms' Longest Hole nine has one).`); });
   if (hcps.length && hcps.length !== n) errs.push(`Handicaps: ${hcps.length} of ${n} entered (leave it empty, or enter all ${n}).`);
   if (yards.length && yards.length !== n) errs.push(`Yards: ${yards.length} of ${n} entered (leave it empty, or enter all ${n}).`);
