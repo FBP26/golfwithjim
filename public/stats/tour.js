@@ -1,0 +1,224 @@
+// Hole preview: walk a course hole by hole on satellite imagery (tee at the bottom, green at the top),
+// with distances to the green and how the group has played each hole.
+// Hole outlines come from OpenStreetMap (saved as holes/<course>.json); imagery from Esri World Imagery.
+import { loadData, cachedData, expand, esc, toPar, fmtDate, resultName, RESULTS } from "./golf-data.js?v=20261215b";
+
+const $ = s => document.querySelector(s);
+const slug = c => c.replace(/[^a-z0-9]+/gi, "_");
+const LABEL = { eagle: "Eagle+", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple+" };
+let D = null, index = new Set(), geo = null;
+const state = { course: "", hole: 0, tees: "", player: "" };
+const cache = new Map();
+
+// ---------- geometry helpers (meters on a local flat plane; fine at hole scale) ----------
+const rad = d => d * Math.PI / 180;
+const toXY = (p, o) => [(p[1] - o[1]) * 111320 * Math.cos(rad(o[0])), (p[0] - o[0]) * 110540];
+const toLL = (xy, o) => [o[0] + xy[1] / 110540, o[1] + xy[0] / (111320 * Math.cos(rad(o[0])))];
+const meters = (a, b) => { const o = a; const [x, y] = toXY(b, o); return Math.hypot(x, y); };
+const bearing = (a, b) => { const [x, y] = toXY(b, a); return (Math.atan2(x, y) * 180 / Math.PI + 360) % 360; };
+const YD = 1.09361;
+function pathLen(line) { let s = 0; for (let i = 1; i < line.length; i++) s += meters(line[i - 1], line[i]); return s; }
+// point on the path that is `m` meters back from the green end
+function pointFromGreen(line, m) {
+  let left = m;
+  for (let i = line.length - 1; i > 0; i--) {
+    const seg = meters(line[i], line[i - 1]);
+    if (left <= seg) { const t = left / seg; return [line[i][0] + (line[i - 1][0] - line[i][0]) * t, line[i][1] + (line[i - 1][1] - line[i][1]) * t]; }
+    left -= seg;
+  }
+  return null;
+}
+
+// ---------- map: a big square map inside a portrait window, rotated so the hole runs bottom to top ----------
+let map, layer, tiles;
+function setupMap() {
+  map = L.map("t-map", { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, zoomSnap: 0, fadeAnimation: false, zoomAnimation: false });
+  tiles = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 19, maxZoom: 22 }).addTo(map);
+  layer = L.layerGroup().addTo(map);
+}
+function sizeMap(angle) {
+  const view = $("#t-view"), W = view.clientWidth, H = view.clientHeight, Dg = Math.ceil(Math.hypot(W, H)) + 4;
+  const el = $("#t-map");
+  Object.assign(el.style, { width: `${Dg}px`, height: `${Dg}px`, left: `${(W - Dg) / 2}px`, top: `${(H - Dg) / 2}px`, transform: `rotate(${-angle}deg)` });
+  map.invalidateSize({ animate: false });
+  return { W, H };
+}
+// Fit a set of points so that, after rotating by `angle`, they fill the visible window.
+function fitRotated(points, angle, { pad = 0.86, maxZoom = 20.3 } = {}) {
+  const { W, H } = sizeMap(angle);
+  const o = points[0], a = rad(angle);
+  const uv = points.map(p => { const [x, y] = toXY(p, o); return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]; });
+  const us = uv.map(p => p[0]), vs = uv.map(p => p[1]);
+  const [u0, u1, v0, v1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
+  const mpp = Math.max((u1 - u0 + 30) / (W * pad), (v1 - v0 + 30) / (H * pad), 0.08);
+  const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
+  const cx = cu * Math.cos(a) + cv * Math.sin(a), cy = -cu * Math.sin(a) + cv * Math.cos(a);
+  const center = toLL([cx, cy], o);
+  const zoom = Math.min(maxZoom, Math.log2(156543.03392 * Math.cos(rad(center[0])) / mpp));
+  map.setView(center, zoom, { animate: false });
+}
+const label = (text, cls, angle, shift = 0) => L.divIcon({ className: "tlab", html: `<span class="${cls}" style="transform:rotate(${angle}deg) translate(${shift}px,0) translate(-50%,-50%)">${text}</span>`, iconSize: [0, 0] });
+const FEAT = {
+  fairway: { color: "#9be38f", weight: 0, fillOpacity: 0.12 },
+  green: { color: "#c8ffb8", weight: 2, fillOpacity: 0.18 },
+  tee: { color: "#ffffff", weight: 1.5, fillOpacity: 0.12 },
+  bunker: { color: "#f6e7b8", weight: 1, fillOpacity: 0.22 },
+  water: { color: "#5cb8ff", weight: 1, fillOpacity: 0.22 },
+};
+
+function drawHole(h) {
+  layer.clearLayers();
+  const line = h.line, tee = line[0], green = line.at(-1);
+  const angle = bearing(tee, green);
+  const pts = [...line, ...h.f.filter(f => f.t === "green" || f.t === "tee").flatMap(f => f.g)];
+  fitRotated(pts, angle);
+  for (const f of h.f) { const st = FEAT[f.t]; if (st && f.g.length > 2) L.polygon(f.g, { ...st, fillColor: st.color, interactive: false }).addTo(layer); }
+  L.polyline(line, { color: "#ffffff", weight: 3, opacity: 0.9, dashArray: "8 8", interactive: false }).addTo(layer);
+  L.circleMarker(tee, { radius: 6, color: "#fff", weight: 2, fillColor: "#15392a", fillOpacity: 1 }).addTo(layer);
+  L.marker(green, { icon: label("⛳", "tflag", angle), interactive: false }).addTo(layer);
+  const total = pathLen(line);
+  for (const yd of [100, 150, 200, 250, 300]) {
+    const m = yd / YD; if (m > total - 40) continue;
+    const p = pointFromGreen(line, m); if (!p) continue;
+    L.circleMarker(p, { radius: 3, color: "#ffcf3a", weight: 2, fillOpacity: 1, fillColor: "#ffcf3a", interactive: false }).addTo(layer);
+    L.marker(p, { icon: label(`${yd}`, "tyd", angle, 22), interactive: false }).addTo(layer);
+  }
+  // dogleg: distance from the tee to each bend
+  let run = 0;
+  for (let i = 1; i < line.length - 1; i++) {
+    run += meters(line[i - 1], line[i]);
+    const turn = Math.abs(((bearing(line[i], line[i + 1]) - bearing(line[i - 1], line[i]) + 540) % 360) - 180);
+    if (turn < 12) continue; // nearly straight: not a real dogleg
+    L.marker(line[i], { icon: label(`${Math.round(run * YD)} to the turn`, "tturn", angle, -70), interactive: false }).addTo(layer);
+  }
+  const sideNote = $("#t-view").dataset;
+  sideNote.measured = Math.round(total * YD);
+}
+function drawOverview(g, info) {
+  layer.clearLayers();
+  const all = g ? g.holes.flatMap(h => h.line) : [];
+  if (!all.length) {
+    const lat = Number(info?.Latitude), lon = Number(info?.Longitude);
+    sizeMap(0);
+    if (lat && lon) map.setView([lat, lon], 16, { animate: false }); else map.setView([37.54, -77.44], 10, { animate: false });
+    return;
+  }
+  fitRotated(all, 0, { pad: 0.92, maxZoom: 18 });
+  for (const h of g.holes) {
+    L.polyline(h.line, { color: "#ffffff", weight: 2.5, opacity: 0.85, interactive: false }).addTo(layer);
+    L.marker(h.line[0], { icon: label(String(h.n), "tnum", 0), interactive: false }).addTo(layer);
+  }
+}
+
+// ---------- our stats for a hole ----------
+function holeStats(course, n) {
+  const rounds = D.rounds.filter(r => r.course === course && (!state.player || r.player === state.player));
+  const hs = rounds.flatMap(r => r.holes.filter(h => h.hole === n && !h.condition));
+  const c = Object.fromEntries(RESULTS.map(k => [k, 0])); for (const h of hs) c[resultName(h.diff)]++;
+  const fir = hs.filter(h => h.fir != null && h.par > 3), gir = hs.filter(h => h.green != null);
+  return { hs, c, avg: hs.length ? hs.reduce((s, h) => s + h.score, 0) / hs.length : null, over: hs.length ? hs.reduce((s, h) => s + h.diff, 0) / hs.length : null,
+    fir: fir.length ? fir.filter(h => h.fir).length / fir.length : null, firN: fir.length, gir: gir.length ? gir.filter(h => h.green !== "miss").length / gir.length : null, girN: gir.length, gg: gir.filter(h => h.green === "sgir").length };
+}
+function difficulty(course) {
+  const rounds = D.rounds.filter(r => r.course === course && (!state.player || r.player === state.player));
+  const by = new Map(); for (const r of rounds) for (const h of r.holes) if (!h.condition) { const x = by.get(h.hole) || [0, 0]; x[0] += h.diff; x[1]++; by.set(h.hole, x); }
+  return [...by].filter(([, x]) => x[1]).map(([n, x]) => [n, x[0] / x[1]]).sort((a, b) => b[1] - a[1]).map(([n], i) => [n, i + 1]);
+}
+const pct = v => v == null ? "–" : `${Math.round(100 * v)}%`;
+function resultBar(c, n) {
+  if (!n) return "";
+  return `<div class="rbar">${RESULTS.filter(k => c[k]).map(k => `<span class="r-${k}" style="flex:${c[k]}" title="${LABEL[k]}: ${c[k]}">${c[k] / n >= 0.08 ? `${Math.round(100 * c[k] / n)}%` : ""}</span>`).join("")}</div>
+    <div class="rlegend">${RESULTS.filter(k => c[k]).map(k => `<span><i class="r-${k}"></i>${LABEL[k]} ${c[k]}</span>`).join("")}</div>`;
+}
+
+// ---------- page ----------
+function layoutFor(course, tees) { return D.layouts.get(course)?.get(tees) || []; }
+function render() {
+  const course = state.course, info = D.courseInfo.get(course), teesAll = [...(D.layouts.get(course)?.keys() || [])];
+  if (!teesAll.includes(state.tees)) state.tees = teesAll.includes("White") ? "White" : teesAll[0] || "";
+  $("#t-tees").innerHTML = teesAll.map(t => `<option ${t === state.tees ? "selected" : ""}>${esc(t)}</option>`).join("");
+  const card = layoutFor(course, state.tees);
+  const nums = card.map(h => h.hole);
+  if (state.hole && !nums.includes(state.hole)) state.hole = 0;
+  $("#t-holes").innerHTML = `<button type="button" data-h="0" aria-selected="${state.hole === 0}">Overview</button>` + nums.map(n => `<button type="button" data-h="${n}" aria-selected="${state.hole === n}">${n}</button>`).join("");
+  { const strip = $("#t-holes"), on = strip.querySelector('[aria-selected="true"]'); if (on && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = on.offsetLeft - strip.clientWidth / 2 + on.offsetWidth / 2; }
+  const gh = geo?.holes.find(h => h.n === state.hole);
+  const rank = new Map(difficulty(course));
+  if (state.hole && gh) drawHole(gh); else drawOverview(geo, info);
+  $("#t-view").classList.toggle("nomap", !geo);
+  const i = nums.indexOf(state.hole);
+  $("#t-prev").disabled = state.hole === 0; $("#t-next").disabled = i === nums.length - 1;
+  writeHash();
+  if (!state.hole) {
+    const par = card.reduce((s, h) => s + h.par, 0), yds = card.reduce((s, h) => s + (h.yards || 0), 0);
+    const rt = (D.ratings || []).find(r => r.course === course && r.tees === state.tees && r.gender === "M");
+    const played = D.rounds.filter(r => r.course === course);
+    const days = new Set(played.map(r => r.date)), last = played.reduce((m, r) => r.date > m ? r.date : m, "");
+    const hard = [...rank].slice(0, 3).map(([n]) => n), easy = [...rank].slice(-3).reverse().map(([n]) => n);
+    $("#t-title").textContent = `${course} · overview`;
+    $("#t-side").innerHTML = `<section class="card"><h2>${esc(course)}</h2>
+      <p class="big">Par ${par}${yds ? ` · ${yds.toLocaleString()} yds` : ""}${rt ? ` · ${rt.rating} / ${rt.slope}` : ""}</p>
+      <p class="muted">${esc(state.tees)} tees · ${days.size} days played${last ? ` · last ${fmtDate(last)}` : ""}</p>
+      ${geo ? `<p>Tap a hole number to walk the course. Each hole is turned so you're looking from the tee toward the green, with yellow dots at 100, 150, 200 and 250 yards to the green.</p>` : `<p class="notice warn">No hole outlines for this course yet, so there's no walkthrough map. The hole stats below still work.</p>`}
+      ${rank.size ? `<p><b>Hardest for ${esc(state.player || "the group")}:</b> ${hard.map(n => `<a href="#" data-go="${n}">#${n}</a>`).join(", ")}<br><b>Easiest:</b> ${easy.map(n => `<a href="#" data-go="${n}">#${n}</a>`).join(", ")}</p>` : ""}
+      <table class="data mini"><thead><tr><th>Hole</th><th class="n">Par</th><th class="n">Yds</th><th class="n">Hcp</th><th class="n">Avg</th><th class="n">Rank</th></tr></thead><tbody>${card.map(h => { const s = holeStats(course, h.hole); return `<tr class="clickable" data-go="${h.hole}"><td>${h.hole}</td><td class="n">${h.par}</td><td class="n">${h.yards ?? ""}</td><td class="n">${h.handicap ?? ""}</td><td class="n">${s.avg == null ? "–" : s.avg.toFixed(2)}</td><td class="n">${rank.get(h.hole) ?? ""}</td></tr>`; }).join("")}</tbody></table></section>`;
+    return;
+  }
+  const h = card.find(x => x.hole === state.hole) || {}, s = holeStats(course, state.hole);
+  const allTees = teesAll.map(t => [t, layoutFor(course, t).find(x => x.hole === state.hole)?.yards]).filter(([, y]) => y);
+  const birdies = s.hs.filter(x => x.diff < 0).sort((a, b) => b.round.date.localeCompare(a.round.date));
+  const measured = Number($("#t-view").dataset.measured) || null;
+  $("#t-title").textContent = `Hole ${state.hole} · Par ${h.par}${h.yards ? ` · ${h.yards} yds` : ""}`;
+  $("#t-side").innerHTML = `<section class="card">
+      <div class="holehead"><span class="hnum">${state.hole}</span><div><b>Par ${h.par}</b>${h.handicap ? ` · Hcp ${h.handicap}` : ""}${rank.get(state.hole) ? ` · <span title="By how far over par ${esc(state.player || "the group")} plays it">${ordinal(rank.get(state.hole))} hardest here</span>` : ""}<div class="muted">${allTees.map(([t, y]) => `<span class="${t === state.tees ? "on" : ""}">${esc(t)} ${y}</span>`).join(" · ")}</div></div></div>
+      ${!gh ? `<p class="notice warn">No outline for this hole yet.</p>` : measured && h.yards && Math.abs(measured - h.yards) / h.yards > 0.15 ? `<p class="muted small">The line on the map measures about ${measured} yds; the card says ${h.yards} from the ${esc(state.tees)} tees.</p>` : ""}
+    </section>
+    <section class="card"><h3>How ${esc(state.player || "the group")} plays it</h3>
+      ${s.hs.length ? `<div class="kp3"><div><b>${s.avg.toFixed(2)}</b><span>avg score</span></div><div><b>${s.over >= 0 ? "+" : ""}${s.over.toFixed(2)}</b><span>vs par</span></div><div><b>${s.hs.length}</b><span>times played</span></div></div>
+      ${resultBar(s.c, s.hs.length)}
+      <div class="kp3">${h.par > 3 ? `<div><b>${pct(s.fir)}</b><span>fairways${s.firN ? ` (${s.firN})` : ""}</span></div>` : ""}<div><b>${pct(s.gir)}</b><span>greens in reg</span></div><div><b>${s.gg}</b><span>super greens</span></div></div>
+      ${birdies.length ? `<h4>Birdies or better (${birdies.length})</h4><ul class="blist">${birdies.slice(0, 8).map(x => `<li><b>${esc(x.round.player)}</b> ${x.score} · ${fmtDate(x.round.date)}</li>`).join("")}</ul>` : `<p class="muted">No birdies here yet.</p>`}` : `<p class="muted">No scores on this hole yet${state.player ? ` for ${esc(state.player)}` : ""}.</p>`}
+    </section>`;
+}
+const ordinal = n => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || "th"}`;
+async function loadGeo(course) {
+  if (!index.has(course)) return null;
+  if (cache.has(course)) return cache.get(course);
+  try { const g = await (await fetch(`holes/${slug(course)}.json?v=1`)).json(); cache.set(course, g); return g; } catch { return null; }
+}
+async function pickCourse(course) { state.course = course; geo = await loadGeo(course); render(); }
+function writeHash() { const p = new URLSearchParams({ c: state.course, h: state.hole }); if (state.player) p.set("p", state.player); if (state.tees) p.set("t", state.tees); history.replaceState(null, "", `#${p}`); }
+function readHash() { const p = new URLSearchParams(location.hash.slice(1)); return { c: p.get("c"), h: Number(p.get("h")) || 0, p: p.get("p") || "", t: p.get("t") || "" }; }
+function go(step) { const nums = layoutFor(state.course, state.tees).map(h => h.hole); const i = state.hole ? nums.indexOf(state.hole) : -1; const n = nums[i + step]; if (step < 0 && i === 0) { state.hole = 0; render(); } else if (n) { state.hole = n; render(); } }
+
+$("#t-course").addEventListener("change", e => { state.hole = 0; pickCourse(e.target.value); });
+$("#t-tees").addEventListener("change", e => { state.tees = e.target.value; render(); });
+$("#t-player").addEventListener("change", e => { state.player = e.target.value; render(); });
+$("#t-holes").addEventListener("click", e => { const b = e.target.closest("[data-h]"); if (b) { state.hole = Number(b.dataset.h); render(); } });
+$("#t-side").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) { e.preventDefault(); state.hole = Number(b.dataset.go); render(); scrollTo({ top: 0, behavior: "smooth" }); } });
+$("#t-prev").addEventListener("click", () => go(-1));
+$("#t-next").addEventListener("click", () => go(1));
+document.addEventListener("keydown", e => { if (e.target.closest("input, select, textarea")) return; if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); });
+let sw = null; $("#t-view").addEventListener("touchstart", e => { sw = e.touches[0].clientX; }, { passive: true });
+$("#t-view").addEventListener("touchend", e => { if (sw == null) return; const dx = e.changedTouches[0].clientX - sw; sw = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); });
+addEventListener("resize", () => { clearTimeout(window.__rt); window.__rt = setTimeout(render, 150); });
+
+(async function start() {
+  setupMap();
+  try { index = new Set(await (await fetch("holes/index.json?v=1")).json()); } catch {}
+  const c = cachedData(); if (c) D = expand(c);
+  try { D = await loadData(); } catch { if (!D) { $("#t-side").innerHTML = `<p class="notice warn">Couldn't load the golf data.</p>`; return; } }
+  const plays = new Map(); for (const r of D.rounds) plays.set(r.course, (plays.get(r.course) || 0) + 1);
+  const courses = [...D.layouts.keys()].sort((a, b) => (plays.get(b) || 0) - (plays.get(a) || 0) || a.localeCompare(b));
+  const withMap = courses.filter(c => index.has(c)), without = courses.filter(c => !index.has(c));
+  $("#t-course").innerHTML = `<optgroup label="With hole maps">${withMap.map(c => `<option>${esc(c)}</option>`).join("")}</optgroup><optgroup label="Stats only (no hole map yet)">${without.map(c => `<option>${esc(c)}</option>`).join("")}</optgroup>`;
+  const counts = new Map(); for (const r of D.rounds) counts.set(r.player, (counts.get(r.player) || 0) + 1);
+  const people = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([p]) => p);
+  const h = readHash();
+  state.player = h.p; state.tees = h.t; state.hole = h.h;
+  $("#t-player").innerHTML = `<option value="">Everyone</option>${people.map(p => `<option ${p === state.player ? "selected" : ""}>${esc(p)}</option>`).join("")}`;
+  const lastJim = D.rounds.filter(r => r.player === "Jim").reduce((m, r) => (!m || r.date > m.date ? r : m), null);
+  const start = courses.includes(h.c) ? h.c : lastJim && index.has(lastJim.course) ? lastJim.course : withMap[0] || courses[0];
+  $("#t-course").value = start;
+  await pickCourse(start);
+})();

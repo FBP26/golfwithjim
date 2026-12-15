@@ -1,0 +1,53 @@
+body.tour main { max-width: min(1500px, 100%); padding: 16px 20px 40px; }
+.tour-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 220px)) 1fr; gap: 10px 14px; align-items: end; }
+.holes-strip { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+.holes-strip button { min-width: 44px; min-height: 42px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line2); background: var(--card); color: var(--ink); font-weight: 700; font-size: 15px; cursor: pointer; }
+.holes-strip button[aria-selected="true"] { background: var(--brand2); border-color: var(--brand2); color: #fff; }
+.tour-main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 16px; margin-top: 14px; align-items: start; }
+.tour-map-wrap { padding: 10px; }
+.tour-view { position: relative; width: 100%; aspect-ratio: 3 / 4; max-height: 78vh; overflow: hidden; border-radius: 10px; background: #0b120e; touch-action: pan-y; }
+.tour-map { position: absolute; transform-origin: 50% 50%; background: #0b120e; }
+.tour-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.tour-title { font-weight: 800; font-size: 18px; text-align: center; }
+.tour-credit { font-size: 11.5px; margin: 8px 2px 0; }
+.tour-side { display: flex; flex-direction: column; gap: 14px; }
+.tour-side h2 { margin: 0 0 6px; font-size: 22px; }
+.tour-side h3 { margin: 0 0 10px; font-size: 17px; }
+.tour-side h4 { margin: 14px 0 6px; font-size: 14px; }
+.tour-side .big { font-size: 18px; font-weight: 700; margin: 4px 0; }
+.tour-side .small { font-size: 12.5px; }
+.holehead { display: flex; gap: 14px; align-items: center; }
+.holehead .hnum { width: 54px; height: 54px; border-radius: 50%; background: var(--brand2); color: #fff; font-size: 26px; font-weight: 800; display: grid; place-items: center; flex: none; }
+.holehead b { font-size: 18px; }
+.holehead .on { color: var(--ink); font-weight: 700; }
+.kp3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+.kp3 > div { background: var(--bg); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; }
+.kp3 b { font-size: 22px; }
+.kp3 span { font-size: 12px; color: var(--muted); }
+.rbar { display: flex; height: 26px; border-radius: 8px; overflow: hidden; margin: 6px 0 4px; }
+.rbar span { display: grid; place-items: center; font-size: 12px; font-weight: 700; min-width: 3px; }
+.rlegend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--muted); }
+.rlegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.blist { margin: 0; padding-left: 18px; font-size: 14px; display: grid; gap: 3px; }
+table.data.mini { font-size: 13.5px; margin-top: 10px; }
+table.data.mini tr.clickable { cursor: pointer; }
+table.data.mini tr.clickable:hover td { background: var(--brand-soft); }
+/* labels on the map (kept upright while the map is turned) */
+.tlab span { position: absolute; transform-origin: 0 0; white-space: nowrap; font-weight: 800; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,.9); }
+.tlab .tyd { color: #ffe27a; font-size: 13px; }
+.tlab .tturn { color: #fff; font-size: 12px; background: rgba(0,0,0,.45); padding: 1px 6px; border-radius: 6px; text-shadow: none; }
+.tlab .tflag { font-size: 26px; }
+.tlab .tnum { color: #15211a; background: #fff; border-radius: 50%; width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; text-shadow: none; }
+.tour-view .leaflet-container { background: #0b120e; }
+@media (max-width: 900px) {
+  .tour-main { grid-template-columns: 1fr; }
+  .tour-bar { grid-template-columns: 1fr 1fr; }
+  .tour-bar label:nth-child(3) { grid-column: 1 / -1; }
+  .tour-view { aspect-ratio: 3 / 4; max-height: 70vh; }
+}
+@media (max-width: 900px) {
+  .holes-strip { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+  .holes-strip button { flex: none; }
+  .tour-title { font-size: 15px; }
+  .tour-nav .btn { white-space: nowrap; }
+}

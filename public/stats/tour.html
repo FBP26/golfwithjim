@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hole Preview · Golf Stats</title>
+<meta name="description" content="Walk through every hole before you play: satellite view, distances and how the group has played it.">
+<meta name="theme-color" content="#15392a">
+<link rel="icon" href="../golf-icon.svg">
+<link rel="stylesheet" href="golf.css?v=20261122e">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="tour.css?v=20261215a">
+</head>
+<body class="tour">
+<header class="top">
+  <h1>Hole preview</h1>
+  <nav aria-label="Golf Stats"><a href="./">Stats</a><a href="tour.html" aria-current="page">Hole preview</a><a href="enter.html">Enter scores</a><a href="course.html">Add a course</a><a href="../">Tee times</a></nav>
+</header>
+<main>
+  <section class="card tour-bar">
+    <label class="field">Course<select id="t-course"></select></label>
+    <label class="field">Tees<select id="t-tees"></select></label>
+    <label class="field">Stats for<select id="t-player"></select></label>
+    <div class="holes-strip" id="t-holes" role="tablist" aria-label="Holes"></div>
+  </section>
+  <section class="tour-main">
+    <div class="tour-map-wrap card">
+      <div id="t-view" class="tour-view" aria-label="Satellite view of the hole"><div id="t-map" class="tour-map"></div></div>
+      <div class="tour-nav"><button type="button" class="btn" id="t-prev">‹ Prev</button><span id="t-title" class="tour-title"></span><button type="button" class="btn" id="t-next">Next ›</button></div>
+      <p class="muted tour-credit">Imagery © Esri, Maxar, Earthstar Geographics · Hole outlines © OpenStreetMap contributors. Distances are measured on the map, so they're close but not exact.</p>
+    </div>
+    <aside class="tour-side" id="t-side"></aside>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script type="module" src="tour.js?v=20261215a"></script>
+</body>
+</html>
