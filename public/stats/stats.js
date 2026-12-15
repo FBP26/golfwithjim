@@ -314,13 +314,50 @@ function pokerHand(m) {
   return `<div class="hand"><span class="cards">${cards || esc(raw)}</span><span class="hname">${esc(name)}${n ? ` · picked from ${n} cards` : ""}</span></div>`;
 }
 function trophiesView() {
-  // Only events that have happened (real dates up to today); future placeholders stay hidden.
   const today = new Date().toISOString().slice(0, 10);
-  const majors = (D.references?.majors || []).filter(m => /^\d{4}-\d{2}-\d{2}$/.test(m.date || "") && (m.date <= today || m.champion)).sort((a, b) => b.date.localeCompare(a.date));
+  const all = (D.references?.majors || []).filter(m => /^\d{4}-\d{2}-\d{2}$/.test(m.date || ""));   // events with a real date only
+  const majors = all.filter(m => m.date <= today || m.champion).sort((a, b) => b.date.localeCompare(a.date));
+  const next = all.filter(m => m.date > today && !m.champion).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
   const wins = new Map(); for (const m of majors) if (m.champion) wins.set(m.champion, (wins.get(m.champion) || 0) + 1);
-  const keys = ["big dog", "white tees", "closest to the pin", "longest drive", "chip challenge", "putt challenge"];
-  return `${card("Champions", "Majors won.", hbars([...wins].sort((a, b) => b[1] - a[1]).map(([p, n]) => ({ label: p, v: n }))))}
-    <div class="trophies">${majors.map(m => `<article class="trophy"><div class="muted">${fmtDate(m.date)} · ${esc(m.complex)}</div><h3>${esc(m.major)}</h3><div class="champ">🏆 <b>${esc(m.champion || "Champion not recorded")}</b></div>${pokerHand(m)}<dl>${keys.filter(k => m[k]).map(k => `<dt>${esc(k)}</dt><dd>${esc(m[k])}</dd>`).join("")}</dl></article>`).join("")}</div>`;
+  const keys = ["white tees", "big dog", "closest to the pin", "longest drive", "chip challenge", "putt challenge"];
+  const days = d => Math.round((new Date(`${d}T12:00`) - new Date(`${today}T12:00`)) / 86400000);
+  const upcoming = next.length ? card("Coming up", "The next majors on the calendar.", `<div class="upnext">${next.map(m => `<div class="up"><b>${esc(m.major)}</b><span>${fmtDate(m.date)}${m.complex ? ` · ${esc(m.complex)}` : ""}</span><small class="muted">in ${days(m.date)} days</small></div>`).join("")}</div>`) : "";
+  setTimeout(fillWeather, 0);
+  return `${upcoming}${card("Champions", "Majors won.", hbars([...wins].sort((a, b) => b[1] - a[1]).map(([p, n]) => ({ label: p, v: n }))))}
+    <div class="trophies">${majors.map(m => { const loc = majorLoc(m.complex); return `<article class="trophy"><div class="muted">${fmtDate(m.date)} · ${esc(m.complex || "Course TBD")}</div><h3>${esc(m.major)}</h3>
+      <div class="champ">🏆 <b>${esc(m.champion || "Winner not entered yet")}</b></div>${pokerHand(m)}
+      ${loc ? `<div class="wx" data-wx="${m.date}|${loc.lat}|${loc.lon}"><span class="muted">Weather…</span></div>` : ""}
+      <dl>${keys.filter(k => m[k]).map(k => `<dt>${esc(k)}</dt><dd>${esc(m[k])}</dd>`).join("")}</dl></article>`; }).join("")}</div>`;
+}
+// Coordinates for a major's course: a course in that complex, else one whose name starts with it, else Richmond.
+function majorLoc(complex) {
+  const c = String(complex || "").toLowerCase(); if (!c) return null;
+  for (const [name, info] of D.courseInfo) { if ((info.complex || "").toLowerCase() === c || name.toLowerCase().startsWith(c)) { const lat = Number(info.Latitude), lon = Number(info.Longitude); if (lat && lon) return { lat: lat.toFixed(3), lon: lon.toFixed(3) }; } }
+  return { lat: "37.541", lon: "-77.436" };
+}
+// Weather during each major (10am–3pm) from Open-Meteo's history archive (free, no key), kept on this device after the first look.
+const WX = { 0: ["☀️", "Clear"], 1: ["🌤️", "Mostly sunny"], 2: ["⛅", "Partly cloudy"], 3: ["☁️", "Overcast"], 45: ["🌫️", "Fog"], 48: ["🌫️", "Fog"], 51: ["🌦️", "Light drizzle"], 53: ["🌦️", "Drizzle"], 55: ["🌧️", "Heavy drizzle"], 61: ["🌦️", "Light rain"], 63: ["🌧️", "Rain"], 65: ["🌧️", "Heavy rain"], 71: ["🌨️", "Light snow"], 73: ["🌨️", "Snow"], 75: ["❄️", "Heavy snow"], 80: ["🌦️", "Showers"], 81: ["🌧️", "Showers"], 82: ["⛈️", "Heavy showers"], 95: ["⛈️", "Thunderstorms"], 96: ["⛈️", "Thunderstorms"], 99: ["⛈️", "Thunderstorms"] };
+async function fillWeather() {
+  for (const el of document.querySelectorAll("[data-wx]")) {
+    const [date, lat, lon] = el.dataset.wx.split("|"), key = `golfWx2:${el.dataset.wx}`;
+    let w = null; try { w = JSON.parse(localStorage.getItem(key) || "null"); } catch {}
+    if (!w) {
+      try {
+        // Hourly weather for the round itself: 10am through 3pm local time.
+        const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${date}&end_date=${date}&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m&temperature_unit=fahrenheit&precipitation_unit=inch&wind_speed_unit=mph&timezone=America%2FNew_York`;
+        const d = await (await fetch(url)).json(), h = d.hourly; if (!h?.time?.length) throw 0;
+        const win = h.time.map((t, i) => i).filter(i => { const hr = Number(h.time[i].slice(11, 13)); return hr >= 10 && hr <= 15; });
+        const pick = k => win.map(i => h[k][i]).filter(v => v != null);
+        const temps = pick("temperature_2m"); if (!temps.length) throw 0;
+        const codes = pick("weather_code");
+        w = { lo: Math.min(...temps), hi: Math.max(...temps), rain: pick("precipitation").reduce((x, y) => x + y, 0), wet: pick("precipitation").filter(v => v >= 0.01).length, code: codes.length ? Math.max(...codes) : null, wind: Math.max(...pick("wind_speed_10m")) };
+        try { localStorage.setItem(key, JSON.stringify(w)); } catch {}
+      } catch { el.innerHTML = `<span class="muted">Weather unavailable</span>`; continue; }
+    }
+    const [icon, label] = WX[w.code] || ["🌡️", ""];
+    const rain = w.rain >= 0.01 ? `${w.rain.toFixed(2)} in of rain (${w.wet} of 6 hours wet)` : "No rain";
+    el.innerHTML = `<span class="wxi">${icon}</span><span><b>${Math.round(w.lo)}°–${Math.round(w.hi)}°</b> ${esc(label)} <span class="muted">10am–3pm</span><br><span class="muted">${rain} · wind up to ${Math.round(w.wind)} mph</span></span>`;
+  }
 }
 
 // WHS-style estimate where a published rating exists for the course + tees; otherwise a strokes-over-par benchmark.
