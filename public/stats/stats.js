@@ -297,6 +297,22 @@ function drawMap() {
   if (pts.length) map.fitBounds(pts, { padding: [24, 24], maxZoom: 11 }); else map.setView([37.55, -77.45], 9);
 }
 
+// Winning poker hand, e.g. "QQQKK" or "AKQJ10 diamonds": show the cards and name the hand.
+function pokerHand(m) {
+  const raw = String(m.hand || "").trim(); if (!raw) return "";
+  const ranks = raw.toUpperCase().match(/10|[2-9AKQJ]/g) || [];
+  const suitWord = (raw.match(/hearts|diamonds|clubs|spades/i) || [""])[0].toLowerCase();
+  const suit = { hearts: "♥", diamonds: "♦", clubs: "♣", spades: "♠" }[suitWord] || "";
+  const order = "2 3 4 5 6 7 8 9 10 J Q K A".split(" ");
+  const counts = Object.values(ranks.reduce((c, r) => (c[r] = (c[r] || 0) + 1, c), {})).sort((a, b) => b - a).join("");
+  const idx = [...new Set(ranks)].map(r => order.indexOf(r)).sort((a, b) => a - b);
+  const straight = idx.length === 5 && (idx[4] - idx[0] === 4 || idx.join() === "0,1,2,3,12");
+  const name = ranks.length !== 5 ? "" : straight && suit && idx[0] === 8 ? "Royal flush" : straight && suit ? "Straight flush" : counts === "41" ? "Four of a kind" : counts === "32" ? "Full house" : suit ? "Flush" : straight ? "Straight" : counts === "311" ? "Three of a kind" : counts === "221" ? "Two pair" : counts === "2111" ? "Pair" : "High card";
+  const red = suit === "♥" || suit === "♦";
+  const cards = ranks.map(r => `<span class="pc ${red ? "red" : ""}">${r}${suit ? `<small>${suit}</small>` : ""}</span>`).join("");
+  const n = Number(m.cards);
+  return `<div class="hand"><span class="cards">${cards || esc(raw)}</span><span class="hname">${esc(name)}${n ? ` · picked from ${n} cards` : ""}</span></div>`;
+}
 function trophiesView() {
   // Only events that have happened (real dates up to today); future placeholders stay hidden.
   const today = new Date().toISOString().slice(0, 10);
@@ -304,7 +320,7 @@ function trophiesView() {
   const wins = new Map(); for (const m of majors) if (m.champion) wins.set(m.champion, (wins.get(m.champion) || 0) + 1);
   const keys = ["big dog", "white tees", "closest to the pin", "longest drive", "chip challenge", "putt challenge"];
   return `${card("Champions", "Majors won.", hbars([...wins].sort((a, b) => b[1] - a[1]).map(([p, n]) => ({ label: p, v: n }))))}
-    <div class="trophies">${majors.map(m => `<article class="trophy"><div class="muted">${fmtDate(m.date)} · ${esc(m.complex)}</div><h3>${esc(m.major)}</h3><div class="champ">🏆 <b>${esc(m.champion || "Champion not recorded")}</b>${m["poker hand"] ? `<span class="hand">🃏 ${esc(m["poker hand"])}</span>` : ""}</div><dl>${keys.filter(k => m[k]).map(k => `<dt>${esc(k)}</dt><dd>${esc(m[k])}</dd>`).join("")}</dl></article>`).join("")}</div>`;
+    <div class="trophies">${majors.map(m => `<article class="trophy"><div class="muted">${fmtDate(m.date)} · ${esc(m.complex)}</div><h3>${esc(m.major)}</h3><div class="champ">🏆 <b>${esc(m.champion || "Champion not recorded")}</b></div>${pokerHand(m)}<dl>${keys.filter(k => m[k]).map(k => `<dt>${esc(k)}</dt><dd>${esc(m[k])}</dd>`).join("")}</dl></article>`).join("")}</div>`;
 }
 
 // WHS-style estimate where a published rating exists for the course + tees; otherwise a strokes-over-par benchmark.

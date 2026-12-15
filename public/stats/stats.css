@@ -66,4 +66,9 @@ table.heat td.h { min-width: 72px; width: 72px; }
 .view-tabs button { min-height: 42px; border-radius: 21px; padding: 0 18px; }
 @media (max-width: 640px) { body.stats main { padding: 12px; } .kpi .v { font-size: 24px; } .bar { grid-template-columns: 90px 1fr auto; } }
 .trophy .champ { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 16px; }
-.trophy .hand { font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--ink); }
+.trophy .hand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.trophy .cards { display: inline-flex; gap: 3px; }
+.trophy .pc { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 26px; height: 36px; padding: 0 3px; border-radius: 5px; background: #fbfaf5; color: #15211a; border: 1px solid #c9c4b3; font-weight: 800; font-size: 15px; line-height: 1; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.trophy .pc small { font-size: 11px; }
+.trophy .pc.red { color: #b3261e; }
+.trophy .hname { font-size: 13px; font-weight: 700; color: var(--muted); }
