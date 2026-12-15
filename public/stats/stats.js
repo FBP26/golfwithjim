@@ -92,7 +92,7 @@ const tipAttr = html => { const id = `t${tipN++}`; tipStore.set(id, html); retur
 // ---------- charts (plain SVG) ----------
 function lineChart(points, { height = 240, yLabel = "", rolling = 0 } = {}) {
   if (!points.length) return `<p class="muted">No full 18-hole rounds for these filters.</p>`;
-  const W = 900, H = height, L = 36, B = 22, T = 10;
+  const W = 1400, H = height, L = 36, B = 22, T = 10;
   const ys = points.map(p => p.y), min = Math.floor(Math.min(...ys) / 5) * 5, max = Math.ceil(Math.max(...ys) / 5) * 5 || 1;
   const x = i => L + (W - L - 10) * (points.length === 1 ? .5 : i / (points.length - 1));
   const y = v => T + (H - T - B) * (1 - (v - min) / Math.max(1, max - min));
@@ -102,13 +102,13 @@ function lineChart(points, { height = 240, yLabel = "", rolling = 0 } = {}) {
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(yLabel)}">
     ${ticks.map(v => `<line class="grid" x1="${L}" x2="${W - 10}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
     ${years.map(([i, yr]) => `<text x="${x(i)}" y="${H - 6}">${yr}</text>`).join("")}
-    ${rolling ? `<polyline fill="none" stroke="var(--brand2)" stroke-width="2.5" points="${roll.map((v, i) => `${x(i)},${y(v)}`).join(" ")}"/>` : ""}
-    ${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.y)}" r="${points.length > 300 ? 2.2 : 3.5}" fill="${p.color || "var(--birdie)"}" opacity=".75" ${p.tip ? tipAttr(p.tip) : ""}/>`).join("")}
+    ${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.y)}" r="${points.length > 300 ? 2 : 3.5}" fill="${p.color || "var(--birdie)"}" opacity="${points.length > 300 ? .35 : .8}" ${p.tip ? tipAttr(p.tip) : ""}/>`).join("")}
+    ${rolling ? `<polyline pointer-events="none" fill="none" stroke="var(--brand2)" stroke-width="3" stroke-linejoin="round" points="${roll.map((v, i) => `${x(i)},${y(v)}`).join(" ")}"/>` : ""}
   </svg>`;
 }
 function stackedBars(groups, keys, colors, { height = 260, labels = {} } = {}) {
   if (!groups.length) return `<p class="muted">Nothing to show.</p>`;
-  const W = 900, H = height, L = 40, B = 34, T = 8;
+  const W = 1400, H = height, L = 40, B = 34, T = 8;
   const max = Math.max(...groups.map(g => keys.reduce((s, k) => s + (g.values[k] || 0), 0))) || 1;
   const bw = (W - L - 10) / groups.length;
   const y = v => (H - T - B) * v / max;
@@ -148,12 +148,12 @@ function overview() {
   return `<div class="kpis">
       ${kpi(rounds.length.toLocaleString(), "rounds")}${kpi(holes.length.toLocaleString(), "holes played")}${kpi(fmt(avg(full.map(r => r.score))), "average 18-hole score")}
       ${kpi(best ? best.score : "–", best ? `best 18 · ${esc(best.player)} ${fmtDate(best.date)}` : "best 18")}${kpi(fmt(avg(holes.map(h => h.diff)), 2), "strokes over par per hole")}
-      ${kpi(pct(acc.fir, acc.firN), "fairways hit")}${kpi(pct(acc.gir, acc.girN), "greens in regulation")}${kpi((holes.reduce((s, h) => s + (h.yards || 0), 0) / 1760).toFixed(0), "miles played")}
+      ${kpi(pct(acc.fir, acc.firN), "fairways hit")}${kpi(pct(acc.gir, acc.girN), "greens in regulation")}${kpi(Math.round(holes.reduce((s, h) => s + (h.yards || 0), 0) / 1760).toLocaleString(), "miles played")}
     </div>
-    ${card("Scoring trend", "Every full 18-hole round, with a 10-round average line. Hover a dot for the scorecard and who you played with.", lineChart(pts, { rolling: 10, yLabel: "18-hole scores" }))}
+    ${card("Scoring trend", "Every full 18-hole round, with a 10-round average line. Hover a dot for the scorecard and who you played with.", lineChart(pts, { rolling: 10, yLabel: "18-hole scores", height: 300 }))}
     <div class="two">
       ${card("How the holes finish", "Share of all holes by result.", hbars(RESULTS.map(k => ({ label: LABEL[k], v: counts[k], color: COLORS[k], note: `${counts[k].toLocaleString()} · ${pct(counts[k], holes.length)}` }))))}
-      ${card("Average by par", "Average strokes on par 3s, 4s and 5s (and strokes over par).", hbars(byPar.map(b => ({ label: b.label, v: b.v || 0, note: `${fmt(b.v, 2)} (+${fmt(b.over, 2)}) · ${b.n}` }))))}
+      ${card("Average by par", "Average strokes on par 3s, 4s and 5s (and strokes over par).", hbars(byPar.map(b => ({ label: b.label, v: b.v || 0, note: `${fmt(b.v, 2)} · +${fmt(b.over, 2)}` }))))}
     </div>
     ${card("Are you improving?", "The same numbers over different stretches. Average and best only count full 18-hole rounds.", `<div class="scroll"><table class="data"><thead><tr><th>Stretch</th><th class="n">Rounds</th><th class="n">Avg 18</th><th class="n">Best 18</th><th class="n">Over par / hole</th><th class="n">FIR</th><th class="n">GIR</th></tr></thead><tbody>${windows}</tbody></table></div>`)}
     <div class="two">
@@ -184,7 +184,7 @@ function roundsView() {
   return `${card("Results by round", "The latest 16 full rounds for these filters, split by result. Hover for the card.", legend(RESULTS) + stackedBars(recent.map(r => ({ label: `${r.player} ${fmtDate(r.date)}`, short: r.date.slice(5), values: resultCounts(r.holes), tip: `${esc(r.course)} · ${r.score}` })), RESULTS, COLORS, { labels: LABEL }))}
     ${card("Scores by date", `${rounds.length} rounds. Click a row for the scorecard, fairways/greens and who played that day.`, `<div class="row seg" style="margin-bottom:8px"><button type="button" data-sort="date" aria-pressed="${roundSort === "date"}">Newest first</button><button type="button" data-sort="score" aria-pressed="${roundSort === "score"}">Lowest score</button></div>
       <div class="scroll"><table class="data"><thead><tr><th>Date</th><th>Golfer</th><th>Course</th><th>Tees</th><th class="n">Holes</th><th class="n">Score</th><th class="n">Par</th><th class="n">+/-</th>${RESULTS.map(k => `<th class="n">${LABEL[k]}</th>`).join("")}</tr></thead><tbody>
-      ${rounds.slice(0, 600).map(r => { const c = resultCounts(r.holes); return `<tr class="clickable" data-round="${rid(r)}"><td>${r.date}</td><td>${esc(r.player)}</td><td>${esc(r.course)}</td><td>${esc(r.tees)}</td><td class="n">${r.count}</td><td class="n"><b>${r.score}</b></td><td class="n">${r.par}</td><td class="n">${toPar(r.score - r.par)}</td>${RESULTS.map(k => `<td class="n">${c[k] || ""}</td>`).join("")}</tr>`; }).join("")}
+      ${rounds.slice(0, 600).map(r => { const c = resultCounts(r.holes); return `<tr class="clickable" data-round="${rid(r)}"><td class="d">${fmtDate(r.date)}</td><td>${esc(r.player)}</td><td>${esc(r.course)}</td><td>${esc(r.tees)}</td><td class="n">${r.count}</td><td class="n"><b>${r.score}</b></td><td class="n">${r.par}</td><td class="n">${toPar(r.score - r.par)}</td>${RESULTS.map(k => `<td class="n">${c[k] || ""}</td>`).join("")}</tr>`; }).join("")}
       </tbody></table></div>${rounds.length > 600 ? `<p class="muted">Showing 600 of ${rounds.length}. Narrow the filters to see more.</p>` : ""}`)}`;
 }
 document.addEventListener("click", e => {
@@ -198,10 +198,10 @@ document.addEventListener("click", e => {
 function bestView() {
   const full = fullCards(filteredRounds()).sort((a, b) => a.score - b.score || a.date.localeCompare(b.date)).slice(0, 100);
   const nines = filteredRounds().filter(r => r.count === 9).sort((a, b) => a.score - b.score).slice(0, 25);
-  const table = rs => `<div class="scroll"><table class="data"><thead><tr><th class="n">Score</th><th class="n">Par</th><th>Golfer</th><th>Date</th><th>Course</th><th>Tees</th><th>How</th></tr></thead><tbody>${rs.map(r => `<tr class="clickable" data-round="${rid(r)}" ${tipAttr(scorecard(r))}><td class="n"><b>${r.score}</b></td><td class="n">${r.par}</td><td>${esc(r.player)}</td><td>${r.date}</td><td>${esc(r.course)}</td><td>${esc(r.tees)}</td><td>${esc(summaryText(r))}</td></tr>`).join("")}</tbody></table></div>`;
+  const table = rs => `<div class="scroll"><table class="data"><thead><tr><th class="n">Score</th><th class="n">Par</th><th>Golfer</th><th>Date</th><th>Course</th><th>Tees</th><th>How</th></tr></thead><tbody>${rs.map(r => `<tr class="clickable" data-round="${rid(r)}" ${tipAttr(scorecard(r))}><td class="n"><b>${r.score}</b></td><td class="n">${r.par}</td><td>${esc(r.player)}</td><td class="d">${fmtDate(r.date)}</td><td>${esc(r.course)}</td><td>${esc(r.tees)}</td><td>${esc(summaryText(r))}</td></tr>`).join("")}</tbody></table></div>`;
   const perPlayer = new Map(); for (const r of fullCards(filteredRounds())) { const b = perPlayer.get(r.player); if (!b || r.score < b.score) perPlayer.set(r.player, r); }
   return `${card("Best 18-hole scores", "Lowest full rounds. Hover for the scorecard; click to open it.", table(full))}
-    <div class="two">${card("Personal bests", "Each golfer's lowest 18.", `<div class="scroll"><table class="data"><tbody>${[...perPlayer.values()].sort((a, b) => a.score - b.score).map(r => `<tr class="clickable" data-round="${rid(r)}"><td>${esc(r.player)}</td><td class="n"><b>${r.score}</b></td><td>${r.date}</td><td>${esc(r.course)}</td></tr>`).join("")}</tbody></table></div>`)}
+    <div class="two">${card("Personal bests", "Each golfer's lowest 18.", `<div class="scroll"><table class="data"><tbody>${[...perPlayer.values()].sort((a, b) => a.score - b.score).map(r => `<tr class="clickable" data-round="${rid(r)}"><td>${esc(r.player)}</td><td class="n"><b>${r.score}</b></td><td class="d">${fmtDate(r.date)}</td><td>${esc(r.course)}</td></tr>`).join("")}</tbody></table></div>`)}
     ${card("Best 9-hole rounds", "Rounds of exactly 9 holes.", table(nines))}</div>`;
 }
 
@@ -223,7 +223,7 @@ function courseView() {
       ${card("Hole difficulty", "Average strokes over par on each hole, hardest first.", hbars(ranked.map(r => ({ label: `#${r.hole} (par ${r.par})`, v: Math.max(0, r.over), note: `+${fmt(r.over, 2)}`, color: r.over > 1.2 ? COLORS.double : r.over > .8 ? COLORS.bogey : "#7f9c8a" }))))}
       ${card("Who plays it best", "Lowest strokes over par per hole here (2+ rounds).", `<table class="data"><thead><tr><th>Golfer</th><th class="n">Rounds</th><th class="n">Over/hole</th><th class="n">Best 18</th></tr></thead><tbody>${who.map(w => `<tr><td>${esc(w.p)}</td><td class="n">${w.n}</td><td class="n">${fmt(w.over, 2)}</td><td class="n">${Number.isFinite(w.best) ? w.best : "–"}</td></tr>`).join("")}</tbody></table>`)}
     </div>
-    ${card("Every visit", "Dates and tees played here. Click for the card.", `<div class="scroll" style="max-height:320px"><table class="data"><tbody>${dates.map(r => `<tr class="clickable" data-round="${rid(r)}"><td>${r.date}</td><td>${esc(r.player)}</td><td>${esc(r.tees)}</td><td class="n">${r.score}${r.count < 18 ? ` (${r.count})` : ""}</td></tr>`).join("")}</tbody></table></div>`)}
+    ${card("Every visit", "Dates and tees played here. Click for the card.", `<div class="scroll" style="max-height:320px"><table class="data"><tbody>${dates.map(r => `<tr class="clickable" data-round="${rid(r)}"><td class="d">${fmtDate(r.date)}</td><td>${esc(r.player)}</td><td>${esc(r.tees)}</td><td class="n">${r.score}${r.count < 18 ? ` (${r.count})` : ""}</td></tr>`).join("")}</tbody></table></div>`)}
     ${card("Course comparison", "Strokes over par per hole at every course (18+ holes). Easiest first.", `<div class="scroll"><table class="data"><thead><tr><th>Course</th><th class="n">Rounds</th><th class="n">Holes</th><th class="n">Over/hole</th><th class="n">FIR</th><th class="n">GIR</th></tr></thead><tbody>${compare.map(x => `<tr><td>${esc(x.c)}</td><td class="n">${x.rounds}</td><td class="n">${x.n}</td><td class="n">${fmt(x.over, 2)}</td><td class="n">${pct(x.acc.fir, x.acc.firN)}</td><td class="n">${pct(x.acc.gir, x.acc.girN)}</td></tr>`).join("")}</tbody></table></div>`)}
     ${notebook()}`;
 }
@@ -241,7 +241,7 @@ function holesView() {
   const great = holes.filter(h => h.diff < 0).sort((a, b) => a.diff - b.diff || b.round.date.localeCompare(a.round.date));
   return `<div class="two">${card("By hole number", "Results on holes 1–18 across every course.", heatTable(byNumber, RESULTS, (r, k) => r.c[k], { first: "Hole" }))}
       ${card("By hole handicap", "Average over par by the hole's handicap (1 = hardest on the card). Is the card right?", hbars(byHcp.map(r => ({ label: `Hcp ${r.label}`, v: Math.max(0, r.over), note: `+${fmt(r.over, 2)} · ${r.hs.length}` }))))}</div>
-    ${card("Best holes", `Every eagle and birdie for these filters (${great.length}). Fairway/green marks shown where tracked.`, `<div class="scroll"><table class="data"><thead><tr><th>Result</th><th class="n">Score</th><th>Golfer</th><th>Date</th><th>Course</th><th class="n">Hole</th><th class="n">Par</th><th class="n">Yds</th><th class="n">Hcp</th><th>Tees</th><th>F/G</th></tr></thead><tbody>${great.slice(0, 800).map(h => `<tr class="clickable" data-round="${h.round.id}"><td><span class="pill r-${resultName(h.diff)}">${resultName(h.diff)}</span></td><td class="n">${h.score}</td><td>${esc(h.round.player)}</td><td>${h.round.date}</td><td>${esc(h.round.course)}</td><td class="n">${h.hole}</td><td class="n">${h.par}</td><td class="n">${h.yards || ""}</td><td class="n">${h.handicap || ""}</td><td>${esc(h.tees)}</td><td>${h.fir ? "F" : ""}${h.green === "gir" ? "G" : h.green === "sgir" ? "SG" : ""}</td></tr>`).join("")}</tbody></table></div>`)}`;
+    ${card("Best holes", `Every eagle and birdie for these filters (${great.length}). Fairway/green marks shown where tracked.`, `<div class="scroll"><table class="data"><thead><tr><th>Result</th><th class="n">Score</th><th>Golfer</th><th>Date</th><th>Course</th><th class="n">Hole</th><th class="n">Par</th><th class="n">Yds</th><th class="n">Hcp</th><th>Tees</th><th>F/G</th></tr></thead><tbody>${great.slice(0, 800).map(h => `<tr class="clickable" data-round="${h.round.id}"><td><span class="pill r-${resultName(h.diff)}">${resultName(h.diff)}</span></td><td class="n">${h.score}</td><td>${esc(h.round.player)}</td><td class="d">${fmtDate(h.round.date)}</td><td>${esc(h.round.course)}</td><td class="n">${h.hole}</td><td class="n">${h.par}</td><td class="n">${h.yards || ""}</td><td class="n">${h.handicap || ""}</td><td>${esc(h.tees)}</td><td>${h.fir ? "F" : ""}${h.green === "gir" ? "G" : h.green === "sgir" ? "SG" : ""}</td></tr>`).join("")}</tbody></table></div>`)}`;
 }
 
 function yearsView() {

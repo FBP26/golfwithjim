@@ -40,3 +40,28 @@ tr.clickable:hover td { background: var(--brand-soft); }
 .seg button { min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line2); background: var(--card); cursor: pointer; font-size: 13px; }
 .seg button[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
 @media (max-width: 640px) { .bar { grid-template-columns: 80px 1fr 90px; } #map { height: 420px; } .kpi .v { font-size: 22px; } }
+
+/* ---------- polish pass (Dec 2026) ---------- */
+body.stats main { max-width: min(1680px, 100%); padding: 20px 24px 40px; }
+.kpis { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.kpi { padding: 16px 18px; display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 4px; border-top: 3px solid var(--brand2); }
+.kpi .v { font-size: 32px; line-height: 1.05; letter-spacing: -.02em; }
+.kpi .l { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+.card { padding: 18px 20px; }
+.card h2 { font-size: 19px; letter-spacing: -.01em; }
+.card .explain { font-size: 13.5px; max-width: 80ch; }
+.chart text { font-size: 12px; }
+.bar { grid-template-columns: minmax(110px, 200px) 1fr 9.5em; gap: 12px; font-size: 14.5px; }
+.bar > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar .num { min-width: 70px; white-space: nowrap; }
+.bar .track { height: 16px; border-radius: 8px; }
+.bar .fill { border-radius: 8px; }
+table.data td.d { white-space: nowrap; }
+table.data tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--card) 92%, var(--ink) 8%); }
+table.data tr.clickable:hover td { background: var(--brand-soft); }
+table.heat { width: auto; min-width: 100%; }
+table.heat td.h { min-width: 72px; width: 72px; }
+.filters { background: var(--card); }
+.view-tabs { gap: 8px; flex-wrap: wrap; overflow: visible; }
+.view-tabs button { min-height: 42px; border-radius: 21px; padding: 0 18px; }
+@media (max-width: 640px) { body.stats main { padding: 12px; } .kpi .v { font-size: 24px; } .bar { grid-template-columns: 90px 1fr auto; } }
