@@ -77,14 +77,14 @@ function renderSetup() {
   $("#golfer-picks").innerHTML = picks.map(p => `<button type="button" data-pick="${esc(p)}" aria-pressed="${on(p)}">${on(p) ? "✓ " : ""}${esc(p)}</button>`).join("");
   const tees = teesFor(outing.course);
   $("#tees").innerHTML = tees.length ? tees.map(t => `<option ${t === outing.tees ? "selected" : ""}>${esc(t)}</option>`).join("") : `<option value="">Pick a course first</option>`;
-  $("#golfers").innerHTML = outing.golfers.map((g, i) => `
+  // Only needed when the course has more than one set of tees: pick each golfer's tees.
+  // Round numbers and fairway/green tracking are worked out automatically on save.
+  $("#golfers").innerHTML = !outing.golfers.length ? `<span class="muted">Add at least one golfer.</span>`
+    : tees.length > 1 ? outing.golfers.map((g, i) => `
     <span class="golfer-chip" data-i="${i}">
       <strong>${esc(g.name)}</strong>
-      ${tees.length > 1 ? `<select data-act="gtees" aria-label="${esc(g.name)} tees">${tees.map(t => `<option ${t === (g.tees || outing.tees) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>` : ""}
-      <label title="Round number (use 2 for a second round the same day)">Rd<input data-act="ground" type="number" min="1" max="10" value="${g.round}"></label>
-      <label title="Track fairways and greens for this golfer"><input data-act="gtrack" type="checkbox" ${g.track ? "checked" : ""}>F/G</label>
-      <button class="x" data-act="gremove" type="button" aria-label="Remove ${esc(g.name)}">×</button>
-    </span>`).join("") || `<span class="muted">Add at least one golfer.</span>`;
+      <select data-act="gtees" aria-label="${esc(g.name)} tees">${tees.map(t => `<option ${t === (g.tees || outing.tees) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
+    </span>`).join("") : "";
   renderDateSaved();
 }
 // Show what's already saved for the chosen date, so a card isn't entered twice.
@@ -823,20 +823,23 @@ function getKey() {
 function buildRounds() {
   const all = segs();
   const order = all.length > 1 ? `${all.reduce((n, _, si) => n + segAllHoles(si).length, 0)} holes: ${all.map((_, si) => segLabel(si)).join(" → ")}` : "";
-  return outing.golfers.flatMap(g => all.map((s, si) => {
+  return outing.golfers.flatMap(g => { const track = g.track && all.some((_, si) => Object.values(segScores(g, si)).some(e => e?.f || e?.g === "gir" || e?.g === "sgir")); return all.map((s, si) => {
     const sc = segScores(g, si);
     const holes = segHoles(si, g).filter(h => sc[h]?.s).map(h => {
       const e = sc[h], par = segMeta(si, g, h).par;
       let extra = {};
       const c = condMap(g, si)[h], base = segBase(si, g, h);
       if (c && ((c.par ?? base.par) !== base.par || (c.yards !== undefined && c.yards !== base.yards))) extra = { par: c.par ?? base.par, length: c.yards === undefined ? base.yards ?? null : c.yards, condition_note: c.note || "Temporary change" };
-      return { hole: h, tees: si === 0 ? holeTees(g, h) : s.tees, score: e.s, fir: g.track && par !== 3 ? Boolean(e.f) : null, green: g.track ? (e.g || "miss") : null, ...extra };
+      return { hole: h, tees: si === 0 ? holeTees(g, h) : s.tees, score: e.s, fir: track && par !== 3 ? Boolean(e.f) : null, green: track ? (e.g || "miss") : null, ...extra };
     });
     const info = si === 0 ? g : segInfo(g, si);
-    const round = (g.round || 1) + all.slice(0, si).filter(x => x.course === s.course).length;
+    // Round number: next free number for this golfer, course and day (ignoring rounds saved from this card).
+    const own = new Set([g.id, ...(g.segInfo || []).map(x => x?.id)].filter(Boolean));
+    const taken = (data?.rounds || []).filter(r => r.date === outing.date && r.course === s.course && r.player.toLowerCase() === g.name.toLowerCase() && !own.has(r.id)).map(r => r.roundNumber || 1);
+    const round = (taken.length ? Math.max(...taken) + 1 : 1) + all.slice(0, si).filter(x => x.course === s.course).length;
     const notes = [g.notes || "", order].filter(Boolean).join(" · ");
     return { golfer: g, si, expected: segHoles(si, g).length, par: h => segMeta(si, g, h).par, payload: { id: info.id, revision: info.revision, played_on: outing.date, player: g.name, course: s.course, round_number: round, notes, holes } };
-  })).filter(r => r.payload.holes.length);
+  }); }).filter(r => r.payload.holes.length);
 }
 $("#save").addEventListener("click", async () => {
   const status = $("#status");
