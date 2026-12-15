@@ -53,6 +53,8 @@ jobs:
           CHRONOGOLF_PROXY_URL: https://golfwithjim-refresh.fbp-api-worker.workers.dev/chronogolf
           TEEITUP_PROXY_TOKEN: ${{ github.token }}
           TEEITUP_PROXY_URL: https://golfwithjim-refresh.fbp-api-worker.workers.dev/teeitup
+          # GolfNow refuses GitHub's servers; Jim's PC collects GolfNow instead (scripts/pc/golfnow-from-pc.ps1).
+          SKIP_COLLECTORS: golfnow
         run: node src/collect.js --base=fixtures/live-current.json --output=fixtures/live-current.json --course="$COLLECTION_COURSE"
       - name: Save refreshed feed
         if: steps.timing.outputs.collect == 'true'
@@ -63,6 +65,8 @@ jobs:
           CHRONOGOLF_PROXY_URL: https://golfwithjim-refresh.fbp-api-worker.workers.dev/chronogolf
           TEEITUP_PROXY_TOKEN: ${{ github.token }}
           TEEITUP_PROXY_URL: https://golfwithjim-refresh.fbp-api-worker.workers.dev/teeitup
+          # GolfNow refuses GitHub's servers; Jim's PC collects GolfNow instead (scripts/pc/golfnow-from-pc.ps1).
+          SKIP_COLLECTORS: golfnow
         run: |
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com

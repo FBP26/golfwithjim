@@ -220,11 +220,17 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sourceDays = (sourceRegistry.interactiveOnly || []).map(source => Number(source.collectionDays || 0));
   const dates = datesFrom(argument("start") || today, Math.max(requestedDays, ...sourceDays));
   const course = argument("course");
-  const registry = course ? { interactiveOnly: sourceRegistry.interactiveOnly.filter(source => source.course === course && source.collector && source.showInventory !== false) } : sourceRegistry;
+  // --collectors=golfnow collects only those booking systems; --skip-collectors=golfnow (or SKIP_COLLECTORS)
+  // leaves them out. Either way the run is a partial update: other courses' rows and checks are kept as they are.
+  // GolfNow refuses GitHub's servers, so GitHub skips it and a home PC collects GolfNow instead.
+  const only = (argument("collectors") || "").split(",").filter(Boolean);
+  const skip = (argument("skip-collectors") || process.env.SKIP_COLLECTORS || "").split(",").filter(Boolean);
+  let registry = course ? { interactiveOnly: sourceRegistry.interactiveOnly.filter(source => source.course === course && source.collector && source.showInventory !== false) } : sourceRegistry;
   if (course && !registry.interactiveOnly.length) throw new Error(`No live collector configured for ${course}`);
+  if (only.length || skip.length) registry = { ...registry, interactiveOnly: registry.interactiveOnly.filter(source => (!only.length || only.includes(source.collector)) && !skip.includes(source.collector)) };
   let result = await collectLiveInventory({ dates, registry });
   const base = argument("base");
-  if (base) result = mergeCollectedInventory(JSON.parse(await readFile(resolve(root, base), "utf8")), result, { partial: Boolean(course) });
+  if (base) result = mergeCollectedInventory(JSON.parse(await readFile(resolve(root, base), "utf8")), result, { partial: Boolean(course || only.length || skip.length) });
   const output = argument("output");
   if (output) {
     const outputPath = resolve(root, output);
