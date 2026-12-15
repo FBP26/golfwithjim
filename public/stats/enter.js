@@ -563,6 +563,11 @@ function renderMode() {
   kNeed = 0;
   $("#mode").innerHTML = blocker || { A: modeA, B: modeB, C: modeC, D: modeD, E: modeE, F: modeF }[mode]();
   // Size the page to the card: wide enough for 27 holes, no wider than needed for 18.
+  // Before golfers are added there's no card yet; size for the course's holes anyway so the page doesn't jump.
+  if (mode === "E" && !kNeed) {
+    const parts = segs().flatMap((s, si) => { const n = segLayout(si).map(h => h.hole).filter(h => si === 0 || s.plan === "18" || (s.plan === "front" ? h <= 9 : h >= 10)).length || (si === 0 ? 18 : 0); return n > 9 ? [9, n - 9] : n ? [n] : []; });
+    kNeed = 150 + 64 + parts.reduce((t, n) => t + n * 56 + (parts.length > 1 ? 64 : 0), 0);
+  }
   $("main").style.maxWidth = mode === "E" && kNeed ? `min(calc(100vw - 16px), ${Math.max(1100, kNeed + 34)}px)` : "";
   renderSummary();
 }
