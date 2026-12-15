@@ -300,7 +300,7 @@ function drawMap() {
 // Winning poker hand, e.g. "QQQKK" or "AKQJ10 diamonds": show the cards and name the hand.
 function pokerHand(m) {
   const raw = String(m.hand || "").trim(); if (!raw) return "";
-  const ranks = raw.toUpperCase().match(/10|[2-9AKQJ]/g) || [];
+  const ranks = raw.replace(/hearts|diamonds|clubs|spades/ig, "").toUpperCase().match(/10|[2-9AKQJ]/g) || [];
   const suitWord = (raw.match(/hearts|diamonds|clubs|spades/i) || [""])[0].toLowerCase();
   const suit = { hearts: "♥", diamonds: "♦", clubs: "♣", spades: "♠" }[suitWord] || "";
   const order = "2 3 4 5 6 7 8 9 10 J Q K A".split(" ");
@@ -311,7 +311,7 @@ function pokerHand(m) {
   const red = suit === "♥" || suit === "♦";
   const cards = ranks.map(r => `<span class="pc ${red ? "red" : ""}">${r}${suit ? `<small>${suit}</small>` : ""}</span>`).join("");
   const n = Number(m.cards);
-  return `<div class="hand"><span class="cards">${cards || esc(raw)}</span><span class="hname">${esc(name)}${n ? ` · picked from ${n} cards` : ""}</span></div>`;
+  return `<div class="hand"><span class="cards">${cards || esc(raw)}</span><span class="hname">${esc(name)}${n ? ` · best 5 of ${n} cards` : ""}</span></div>`;
 }
 function trophiesView() {
   const today = new Date().toISOString().slice(0, 10);
