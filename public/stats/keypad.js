@@ -1,6 +1,6 @@
 // Phone score keypad: light up Fairway / Green / GG, tap the result (eagle..triple), it saves the hole and moves on.
 // Uses the same data, passcode and /rounds endpoint as enter.html. The whole card is kept on this device until it saves.
-import { API, loadData, cachedData, expand, toPar, esc } from "./golf-data.js?v=20261214b";
+import { API, loadData, cachedData, expand, toPar, esc, ask } from "./golf-data.js?v=20261215a";
 
 const DRAFT_KEY = "golfKeypadDraft.v1";
 const KEY_KEY = "golfEntryKey";
@@ -376,7 +376,7 @@ $("#new-card").addEventListener("click", () => newCard());
 async function newCard() {
   if (dirtyRounds().length && navigator.onLine) await flushSave(); // finish any save still waiting
   const unsaved = [...new Set(dirtyRounds().map(([n]) => n))];
-  if (unsaved.length && !confirm(`Not saved yet for ${unsaved.join(", ")} (no signal?). Start a new card anyway? Those scores will be lost.`)) return;
+  if (unsaved.length && !await ask(`Not saved yet for ${unsaved.join(", ")} (no signal?). Start a new card anyway? Those scores will be lost.`)) return;
   const keep = { course: d.course, tees: d.tees, players: d.players };
   d = { ...freshDraft(), ...keep }; ui.toast = ""; persist(); render(); scrollTo(0, 0);
 }

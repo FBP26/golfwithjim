@@ -79,3 +79,24 @@ if (typeof document !== "undefined") document.addEventListener("click", e => {
   const el = e.target;
   if (el instanceof HTMLInputElement && el.type === "date" && !el.disabled && !el.readOnly) { try { el.showPicker(); } catch {} }
 });
+
+// In-page yes/no box. Used instead of the browser's confirm(), which some browsers
+// (like the browser pane in the Claude app) answer "Cancel" automatically.
+export function ask(message, { ok = "OK", cancel = "Cancel" } = {}) {
+  if (!document.getElementById("ask-style")) {
+    const st = document.createElement("style"); st.id = "ask-style";
+    st.textContent = `dialog.ask{max-width:min(520px,calc(100vw - 32px));border:1px solid var(--line2,#888);border-radius:14px;padding:20px;background:var(--card,#fff);color:var(--ink,#111);box-shadow:0 18px 50px rgba(0,0,0,.45)}dialog.ask::backdrop{background:rgba(0,0,0,.55)}dialog.ask p{margin:0 0 18px;white-space:pre-line;font-size:17px;line-height:1.45}dialog.ask .row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}dialog.ask button{min-height:44px;padding:0 18px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--line2,#888);background:transparent;color:inherit}dialog.ask button.yes{background:var(--accent,#0a7a45);border-color:transparent;color:#fff}`;
+    document.head.append(st);
+  }
+  return new Promise(resolve => {
+    const d = document.createElement("dialog"); d.className = "ask";
+    d.innerHTML = `<p></p><div class="row"><button type="button" class="no"></button><button type="button" class="yes"></button></div>`;
+    d.querySelector("p").textContent = message;
+    d.querySelector(".no").textContent = cancel; d.querySelector(".yes").textContent = ok;
+    const done = v => { d.close(); d.remove(); resolve(v); };
+    d.querySelector(".yes").onclick = () => done(true);
+    d.querySelector(".no").onclick = () => done(false);
+    d.addEventListener("cancel", e => { e.preventDefault(); done(false); });
+    document.body.append(d); d.showModal(); d.querySelector(".yes").focus();
+  });
+}

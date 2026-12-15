@@ -1,5 +1,5 @@
 // Add a course or new tees. Same passcode and /courses endpoint as the score pages.
-import { API, loadData, esc } from "./golf-data.js?v=20261214b";
+import { API, loadData, esc, ask } from "./golf-data.js?v=20261215a";
 const KEY_KEY = "golfEntryKey";
 const $ = s => document.querySelector(s);
 const store = {
@@ -86,7 +86,7 @@ cf.addEventListener("submit", async event => {
   const { holes, pars, hcps, yards, errs, warns } = cfCheck();
   if (!pars.length) { statusEl.textContent = "Type the pars first (9 for a 9-hole course, 18 for 18)."; cf.elements.pars.focus(); return; }
   if (errs.length) { statusEl.textContent = errs.length === 1 ? errs[0] : `Fix these first: ${errs.join(" ")}`; cfRender(); return; }
-  if (warns.length && !confirm(warns.join("\n\n") + "\n\nSave anyway?")) return;
+  if (warns.length && !(await ask(warns.join("\n\n") + "\n\nSave anyway?", { ok: "Save anyway", cancel: "Go back" }))) return;
   const rows = holes.map((hole, i) => ({ hole, par: pars[i], length: yards[i] || null, handicap: hcps[i] || null }));
   const key = await getKey(); if (!key) return;
   const res = await fetch(`${API}/courses`, { method: "POST", headers: { "Content-Type": "application/json", "X-Golf-Key": key }, body: JSON.stringify({ course: cf.elements.course.value, tees: cf.elements.tees.value, holes: rows }) });

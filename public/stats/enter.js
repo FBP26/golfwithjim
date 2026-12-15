@@ -1,4 +1,4 @@
-import { API, loadData, cachedData, expand, resultName, toPar, esc, findDuplicates, fmtDate } from "./golf-data.js?v=20261214b";
+import { API, loadData, cachedData, expand, resultName, toPar, esc, findDuplicates, fmtDate, ask } from "./golf-data.js?v=20261215a";
 
 const DRAFT_KEY = "golfEntryDraft.v1";
 const KEY_KEY = "golfEntryKey";
@@ -143,17 +143,17 @@ function moveSuggest(step) {
   document.querySelectorAll("#golfer-suggest li").forEach((li, i) => li.classList.toggle("on", i === suggestState.active));
   $(`#sg-${suggestState.active}`)?.scrollIntoView({ block: "nearest" });
 }
-function pickSuggest(name) {
-  addGolfers(name); $("#golfer-input").value = ""; closeSuggest(); golferHint(); $("#golfer-input").focus();
+async function pickSuggest(name) {
+  await addGolfers(name); $("#golfer-input").value = ""; closeSuggest(); golferHint(); $("#golfer-input").focus();
 }
-function addGolfers(text) {
+async function addGolfers(text) {
   const names = text.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
   for (const raw of names) {
     const known = data?.players.find(p => p.toLowerCase() === raw.toLowerCase());
     if (!known && data) {
       const near = nearPlayer(raw);
-      if (near && confirm(`“${raw}” isn’t a saved player. Did you mean ${near}?\n\nOK: use ${near}\nCancel: add “${raw}” as a new player`)) { if (!outing.golfers.some(g => g.name === near)) outing.golfers.push({ name: near, tees: "", round: 1, track: true, id: uuid(), revision: null, scores: {} }); continue; }
-      if (!near && !confirm(`Add “${raw}” as a NEW player? They aren’t in your history yet.`)) continue;
+      if (near && await ask(`“${raw}” isn’t a saved player. Did you mean ${near}?`, { ok: `Use ${near}`, cancel: `Add “${raw}” as new` })) { if (!outing.golfers.some(g => g.name === near)) outing.golfers.push({ name: near, tees: "", round: 1, track: true, id: uuid(), revision: null, scores: {} }); continue; }
+      if (!near && !await ask(`Add “${raw}” as a NEW player? They aren’t in your history yet.`, { ok: "Add new player", cancel: "Cancel" })) continue;
     }
     const name = known || raw;
     if (outing.golfers.some(g => g.name.toLowerCase() === name.toLowerCase())) continue;
@@ -380,10 +380,10 @@ function addSeg(course, plan) {
   outing.segs = [...(outing.segs || []), { course, plan, tees: tees.includes(prev.tees) ? prev.tees : tees.includes(outing.tees) ? outing.tees : tees[0] || "" }];
   saveDraft(); kRender();
 }
-function removeSeg(si) {
+async function removeSeg(si) {
   if (si === 0 || !outing.segs?.[si - 1]) return;
   const has = outing.golfers.some(g => Object.values(g.segScores?.[si - 1] || {}).some(e => e?.s));
-  if (has && !confirm(`Remove ${segLabel(si)} and the scores entered on it?`)) return;
+  if (has && !await ask(`Remove ${segLabel(si)} and the scores entered on it?`)) return;
   outing.segs.splice(si - 1, 1);
   for (const g of outing.golfers) { g.segScores?.splice(si - 1, 1); g.segInfo?.splice(si - 1, 1); g.segCond?.splice(si - 1, 1); }
   cursor.seg = 0; saveDraft(); kRender();
@@ -592,7 +592,7 @@ function renderSummary() {
 
 // ---------- events ----------
 function nextHoleFor(g, hole) { const hs = planHoles(g); const i = hs.indexOf(hole); return hs[i + 1]; }
-document.addEventListener("click", event => {
+document.addEventListener("click", async event => {
   const el = event.target.closest("[data-act]"); if (!el) return;
   const act = el.dataset.act, gi = Number(el.dataset.g), hole = Number(el.dataset.hole), g = outing.golfers[gi];
   if (act === "hole") { cursor.hole = hole; if (!Number.isNaN(gi)) cursor.golfer = gi; renderMode(); }
@@ -630,7 +630,7 @@ document.addEventListener("click", event => {
   if (act === "dupok") { for (const x of outing.golfers) if (dupMessages(x).length) x.dupOk = dupKey(x); saveDraft(); }
   if (act === "dir") { cursor.down = el.dataset.down === "1"; renderMode(); }
   if (act === "key") keypad(el.dataset.k);
-  if (act === "gremove") { const i = Number(el.closest(".golfer-chip").dataset.i); const x = outing.golfers[i]; if (Object.keys(x.scores).length && !confirm(`Remove ${x.name} and the scores entered for them?`)) return; outing.golfers.splice(i, 1); saveDraft(); renderSetup(); renderMode(); }
+  if (act === "gremove") { const i = Number(el.closest(".golfer-chip").dataset.i); const x = outing.golfers[i]; if (Object.keys(x.scores).length && !await ask(`Remove ${x.name} and the scores entered for them?`)) return; outing.golfers.splice(i, 1); saveDraft(); renderSetup(); renderMode(); }
   if (act === "parse") { const t = $("#quick-text").value; store.set("golfQuickText", t); scanRows = parseQuick(t); renderMode(); }
   if (act === "apply" && scanRows) { applyQuick(scanRows); scanRows = null; mode = "C"; store.set("golfEntryMode", mode); renderMode(); }
 });
@@ -742,7 +742,7 @@ $("#course").addEventListener("change", e => {
   saveDraft(); renderSetup(); renderMode();
 });
 $("#tees").addEventListener("change", e => { outing.tees = e.target.value; saveDraft(); renderSetup(); renderMode(); });
-$("#golfer-input").addEventListener("keydown", e => {
+$("#golfer-input").addEventListener("keydown", async e => {
   if (e.key === "ArrowDown") { e.preventDefault(); moveSuggest(1); return; }
   if (e.key === "ArrowUp") { e.preventDefault(); moveSuggest(-1); return; }
   if (e.key === "Escape") { closeSuggest(); return; }
@@ -750,7 +750,7 @@ $("#golfer-input").addEventListener("keydown", e => {
     e.preventDefault();
     const pick = suggestState.open && suggestState.active >= 0 ? suggestState.items[suggestState.active] : null;
     if (pick) { pickSuggest(pick); return; }
-    addGolfers(e.target.value); e.target.value = ""; closeSuggest(); golferHint();
+    await addGolfers(e.target.value); e.target.value = ""; closeSuggest(); golferHint();
   }
 });
 $("#golfer-input").addEventListener("focus", () => { if ($("#golfer-input").value.trim()) renderSuggest(false); });
@@ -761,21 +761,21 @@ $("#golfer-suggest")?.addEventListener("mousedown", e => e.preventDefault());
 $("#golfer-suggest")?.addEventListener("click", e => { const li = e.target.closest("li[data-name]"); if (li) pickSuggest(li.dataset.name); });
 $("#golfer-input").addEventListener("input", golferHint);
 $("#golfer-hint")?.addEventListener("click", e => { const b = e.target.closest("[data-near]"); if (b) { $("#golfer-input").value = b.dataset.near; golferHint(); $("#golfer-input").focus(); } });
-$("#add-golfer").addEventListener("click", () => { addGolfers($("#golfer-input").value); $("#golfer-input").value = ""; closeSuggest(); golferHint(); });
-$("#golfer-picks").addEventListener("click", e => {
+$("#add-golfer").addEventListener("click", async () => { await addGolfers($("#golfer-input").value); $("#golfer-input").value = ""; closeSuggest(); golferHint(); });
+$("#golfer-picks").addEventListener("click", async e => {
   const b = e.target.closest("[data-pick]"); if (!b) return;
   const name = b.dataset.pick, i = outing.golfers.findIndex(g => g.name.toLowerCase() === name.toLowerCase());
   if (i < 0) return addGolfers(name);
   const g = outing.golfers[i];
-  if (Object.keys(g.scores || {}).length && !confirm(`Remove ${g.name} and their entered scores from this outing?`)) return;
+  if (Object.keys(g.scores || {}).length && !await ask(`Remove ${g.name} and their entered scores from this outing?`)) return;
   outing.golfers.splice(i, 1); saveDraft(); renderSetup(); renderMode();
 });
 $("#edit-setup").addEventListener("click", () => { outing.setupOpen = true; saveDraft(); renderSetup(); });
 $("#done-setup").addEventListener("click", () => { outing.setupOpen = false; saveDraft(); renderSetup(); scrollTo({ top: 0, behavior: "smooth" }); });
 $("#new-round").addEventListener("click", () => $("#new-outing").click());
-$("#new-outing").addEventListener("click", () => {
+$("#new-outing").addEventListener("click", async () => {
   const unsaved = outing.golfers.some(g => g.dirty !== false && Object.keys(g.scores).length && !g.savedAt);
-  if (unsaved && !confirm("Start over? Unsaved scores on this device will be cleared.")) return;
+  if (unsaved && !await ask("Start over? Unsaved scores on this device will be cleared.")) return;
   const keep = { course: outing.course, tees: outing.tees };
   outing = { ...freshOuting(), ...keep, segs: [], setupOpen: true }; cursor.hole = null; cursor.golfer = 0; scanRows = null; store.del("golfQuickText"); saveDraft(); renderSetup(); renderMode();
 });
@@ -815,9 +815,9 @@ $("#save").addEventListener("click", async () => {
   if (!outing.course || !rounds.length) { status.textContent = "Nothing to save yet."; return; }
   const fullNine = hs => { const set = new Set(hs.map(h => h.hole)); const nine = a => [...Array(9)].every((_, i) => set.has(a + i)); return hs.length === 9 && (nine(1) || nine(10)); };
   const partial = rounds.filter(r => r.payload.holes.length < r.expected && !fullNine(r.payload.holes)).map(r => `${r.golfer.name} ${shortName(r.payload.course)} (${r.payload.holes.length} holes)`);
-  if (partial.length && !confirm(`Save partial rounds for ${partial.join(", ")}?`)) return;
+  if (partial.length && !await ask(`Save partial rounds for ${partial.join(", ")}?`)) return;
   const eagles = rounds.flatMap(r => r.payload.holes.filter(h => h.score <= r.par(h.hole) - 2).map(h => `${r.golfer.name} ${h.score} on hole ${h.hole}`));
-  if (eagles.length && !confirm(`Double-check: eagle or better for ${eagles.join(", ")}. Save?`)) return;
+  if (eagles.length && !await ask(`Double-check: eagle or better for ${eagles.join(", ")}. Save?`)) return;
   const key = await getKey(); if (!key) return;
   status.textContent = `Saving ${rounds.length} round${rounds.length > 1 ? "s" : ""}…`;
   $("#save").disabled = true;
@@ -884,7 +884,7 @@ $("#mode").addEventListener("input", event => {
     saveDraft();
   }
 });
-$("#mode").addEventListener("change", event => {
+$("#mode").addEventListener("change", async event => {
   const el = event.target; if (mode !== "F") return;
   const gi = Number(el.dataset.cg), g = outing.golfers[gi ?? cursor.golfer], hole = Number(el.dataset.hole);
   if (el.dataset.stat) {
@@ -897,7 +897,7 @@ $("#mode").addEventListener("change", event => {
   if (el.dataset.holeTees) { g.holeTees = g.holeTees || {}; if (el.value === (g.tees || outing.tees)) delete g.holeTees[hole]; else g.holeTees[hole] = el.value; g.savedAt = null; saveDraft(); renderMode(); }
   if (el.dataset.cond) renderMode();
   const golfer = outing.golfers[cursor.golfer];
-  if (el.dataset.classic === "track") { if (!el.checked && Object.values(golfer.scores).some(e => e.f || (e.g && e.g !== "miss")) && !confirm("Clear fairway and green marks for this golfer? Scores stay.")) { el.checked = true; return; } golfer.track = el.checked; if (!el.checked) for (const e of Object.values(golfer.scores)) { e.f = false; e.g = null; } saveDraft(); renderSetup(); renderMode(); }
+  if (el.dataset.classic === "track") { if (!el.checked && Object.values(golfer.scores).some(e => e.f || (e.g && e.g !== "miss")) && !await ask("Clear fairway and green marks for this golfer? Scores stay.")) { el.checked = true; return; } golfer.track = el.checked; if (!el.checked) for (const e of Object.values(golfer.scores)) { e.f = false; e.g = null; } saveDraft(); renderSetup(); renderMode(); }
   if (el.dataset.classic === "mixed") { golfer.mixed = el.checked; if (!el.checked) golfer.holeTees = {}; saveDraft(); renderMode(); }
 });
 $("#mode").addEventListener("keydown", event => {
