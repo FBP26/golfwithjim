@@ -1,6 +1,6 @@
 // Phone score keypad: light up Fairway / Green / GG, tap the result (eagle..triple), it saves the hole and moves on.
 // Uses the same data, passcode and /rounds endpoint as enter.html. The whole card is kept on this device until it saves.
-import { API, loadData, cachedData, expand, toPar, esc } from "./golf-data.js?v=20261214a";
+import { API, loadData, cachedData, expand, toPar, esc } from "./golf-data.js?v=20261214b";
 
 const DRAFT_KEY = "golfKeypadDraft.v1";
 const KEY_KEY = "golfEntryKey";

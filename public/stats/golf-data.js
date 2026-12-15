@@ -73,3 +73,9 @@ export const RESULTS = ["eagle", "birdie", "par", "bogey", "double", "triple"];
 export const toPar = n => n === 0 ? "E" : n > 0 ? `+${n}` : String(n);
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const fmtDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+// Clicking anywhere in a date box opens the calendar, not just the little icon.
+if (typeof document !== "undefined") document.addEventListener("click", e => {
+  const el = e.target;
+  if (el instanceof HTMLInputElement && el.type === "date" && !el.disabled && !el.readOnly) { try { el.showPicker(); } catch {} }
+});
