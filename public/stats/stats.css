@@ -65,3 +65,5 @@ table.heat td.h { min-width: 72px; width: 72px; }
 .view-tabs { gap: 8px; flex-wrap: wrap; overflow: visible; }
 .view-tabs button { min-height: 42px; border-radius: 21px; padding: 0 18px; }
 @media (max-width: 640px) { body.stats main { padding: 12px; } .kpi .v { font-size: 24px; } .bar { grid-template-columns: 90px 1fr auto; } }
+.trophy .champ { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 16px; }
+.trophy .hand { font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--ink); }

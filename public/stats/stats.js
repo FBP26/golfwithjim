@@ -298,11 +298,13 @@ function drawMap() {
 }
 
 function trophiesView() {
-  const majors = (D.references?.majors || []).filter(m => m.date).sort((a, b) => b.date.localeCompare(a.date));
+  // Only events that have happened (real dates up to today); future placeholders stay hidden.
+  const today = new Date().toISOString().slice(0, 10);
+  const majors = (D.references?.majors || []).filter(m => /^\d{4}-\d{2}-\d{2}$/.test(m.date || "") && (m.date <= today || m.champion)).sort((a, b) => b.date.localeCompare(a.date));
   const wins = new Map(); for (const m of majors) if (m.champion) wins.set(m.champion, (wins.get(m.champion) || 0) + 1);
   const keys = ["big dog", "white tees", "closest to the pin", "longest drive", "chip challenge", "putt challenge"];
   return `${card("Champions", "Majors won.", hbars([...wins].sort((a, b) => b[1] - a[1]).map(([p, n]) => ({ label: p, v: n }))))}
-    <div class="trophies">${majors.map(m => `<article class="trophy"><div class="muted">${fmtDate(m.date)} · ${esc(m.complex)}</div><h3>${esc(m.major)}</h3><div>🏆 ${esc(m.champion || "Champion not recorded")}</div><dl>${keys.filter(k => m[k]).map(k => `<dt>${esc(k)}</dt><dd>${esc(m[k])}</dd>`).join("")}</dl></article>`).join("")}</div>`;
+    <div class="trophies">${majors.map(m => `<article class="trophy"><div class="muted">${fmtDate(m.date)} · ${esc(m.complex)}</div><h3>${esc(m.major)}</h3><div class="champ">🏆 <b>${esc(m.champion || "Champion not recorded")}</b>${m["poker hand"] ? `<span class="hand">🃏 ${esc(m["poker hand"])}</span>` : ""}</div><dl>${keys.filter(k => m[k]).map(k => `<dt>${esc(k)}</dt><dd>${esc(m[k])}</dd>`).join("")}</dl></article>`).join("")}</div>`;
 }
 
 // WHS-style estimate where a published rating exists for the course + tees; otherwise a strokes-over-par benchmark.
