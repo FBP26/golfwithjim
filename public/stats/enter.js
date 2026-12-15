@@ -63,12 +63,10 @@ function toggleMark(g, hole, mark) {
 
 // ---------- setup panel ----------
 function renderSetup() {
-  const ready = outing.course && layout(outing.course, outing.tees).length && outing.golfers.length;
-  const open = !ready || outing.setupOpen !== false;
+  const open = true; // setup stays open; no separate "Done" step
   $("#setup").hidden = !open; $("#setup-summary").hidden = open;
   $("#setup-line").textContent = `${outing.course} · ${outing.tees}${outing.segs?.length ? ` + ${outing.segs.map((_, i) => segLabel(i + 1)).join(", ")}` : ""}`;
   $("#setup-sub").textContent = `${new Date(`${outing.date}T12:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · ${outing.golfers.map(g => g.name).join(", ")}`;
-  $("#done-setup").disabled = !ready;
   $("#date").value = outing.date;
   const courses = (data?.courses || []).map(c => c.name).sort((a, b) => a.localeCompare(b));
   $("#course").innerHTML = (outing.course && courses.includes(outing.course) ? "" : `<option value="">Pick a course…</option>`) + courses.map(n => `<option ${n === outing.course ? "selected" : ""}>${esc(n)}</option>`).join("");
@@ -800,7 +798,6 @@ $("#golfer-picks").addEventListener("click", async e => {
   outing.golfers.splice(i, 1); saveDraft(); renderSetup(); renderMode();
 });
 $("#edit-setup").addEventListener("click", () => { outing.setupOpen = true; saveDraft(); renderSetup(); });
-$("#done-setup").addEventListener("click", () => { outing.setupOpen = false; saveDraft(); renderSetup(); scrollTo({ top: 0, behavior: "smooth" }); });
 $("#new-round").addEventListener("click", () => $("#new-outing").click());
 $("#new-outing").addEventListener("click", async () => {
   const unsaved = outing.golfers.some(g => g.dirty !== false && Object.keys(g.scores).length && !g.savedAt);
