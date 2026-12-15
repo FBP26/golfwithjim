@@ -66,7 +66,7 @@ function scorecard(r) {
   const cells = (hs, f) => hs.map(f).join("");
   const front = r.holes.filter(h => h.hole <= 9), back = r.holes.filter(h => h.hole >= 10);
   const sum = (hs, k) => hs.reduce((s, h) => s + (h[k] || 0), 0);
-  const mark = h => `${h.fir ? "F" : ""}${h.green === "gir" ? "G" : h.green === "sgir" ? "SG" : ""}`;
+  const mark = h => `${h.fir ? "F" : ""}${h.green === "gir" ? "G" : h.green === "sgir" ? "GG" : ""}`;
   const block = hs => hs.length ? `<tr><th>Hole</th>${cells(hs, h => `<th>${h.hole}</th>`)}<th>${hs[0].hole <= 9 ? "OUT" : "IN"}</th></tr>
     <tr><th>Par</th>${cells(hs, h => `<td>${h.par}</td>`)}<td>${sum(hs, "par")}</td></tr>
     <tr><th>${esc(r.player)}</th>${cells(hs, h => `<td class="r-${resultName(h.diff)}" title="${h.condition ? esc(h.condition) : ""}">${h.score}${h.condition ? "*" : ""}</td>`)}<td><b>${sum(hs, "score")}</b></td></tr>
@@ -241,7 +241,7 @@ function holesView() {
   const great = holes.filter(h => h.diff < 0).sort((a, b) => a.diff - b.diff || b.round.date.localeCompare(a.round.date));
   return `<div class="two">${card("By hole number", "Results on holes 1–18 across every course.", heatTable(byNumber, RESULTS, (r, k) => r.c[k], { first: "Hole" }))}
       ${card("By hole handicap", "Average over par by the hole's handicap (1 = hardest on the card). Is the card right?", hbars(byHcp.map(r => ({ label: `Hcp ${r.label}`, v: Math.max(0, r.over), note: `+${fmt(r.over, 2)} · ${r.hs.length}` }))))}</div>
-    ${card("Best holes", `Every eagle and birdie for these filters (${great.length}). Fairway/green marks shown where tracked.`, `<div class="scroll"><table class="data"><thead><tr><th>Result</th><th class="n">Score</th><th>Golfer</th><th>Date</th><th>Course</th><th class="n">Hole</th><th class="n">Par</th><th class="n">Yds</th><th class="n">Hcp</th><th>Tees</th><th>F/G</th></tr></thead><tbody>${great.slice(0, 800).map(h => `<tr class="clickable" data-round="${h.round.id}"><td><span class="pill r-${resultName(h.diff)}">${resultName(h.diff)}</span></td><td class="n">${h.score}</td><td>${esc(h.round.player)}</td><td class="d">${fmtDate(h.round.date)}</td><td>${esc(h.round.course)}</td><td class="n">${h.hole}</td><td class="n">${h.par}</td><td class="n">${h.yards || ""}</td><td class="n">${h.handicap || ""}</td><td>${esc(h.tees)}</td><td>${h.fir ? "F" : ""}${h.green === "gir" ? "G" : h.green === "sgir" ? "SG" : ""}</td></tr>`).join("")}</tbody></table></div>`)}`;
+    ${card("Best holes", `Every eagle and birdie for these filters (${great.length}). Fairway/green marks shown where tracked.`, `<div class="scroll"><table class="data"><thead><tr><th>Result</th><th class="n">Score</th><th>Golfer</th><th>Date</th><th>Course</th><th class="n">Hole</th><th class="n">Par</th><th class="n">Yds</th><th class="n">Hcp</th><th>Tees</th><th>F/G</th></tr></thead><tbody>${great.slice(0, 800).map(h => `<tr class="clickable" data-round="${h.round.id}"><td><span class="pill r-${resultName(h.diff)}">${resultName(h.diff)}</span></td><td class="n">${h.score}</td><td>${esc(h.round.player)}</td><td class="d">${fmtDate(h.round.date)}</td><td>${esc(h.round.course)}</td><td class="n">${h.hole}</td><td class="n">${h.par}</td><td class="n">${h.yards || ""}</td><td class="n">${h.handicap || ""}</td><td>${esc(h.tees)}</td><td>${h.fir ? "F" : ""}${h.green === "gir" ? "G" : h.green === "sgir" ? "GG" : ""}</td></tr>`).join("")}</tbody></table></div>`)}`;
 }
 
 function yearsView() {
@@ -326,7 +326,7 @@ function trophiesView() {
   return `${upcoming}${card("Champions", "Majors won.", hbars([...wins].sort((a, b) => b[1] - a[1]).map(([p, n]) => ({ label: p, v: n }))))}
     <div class="trophies">${majors.map(m => { const loc = majorLoc(m.complex); return `<article class="trophy"><div class="muted">${fmtDate(m.date)} · ${esc(m.complex || "Course TBD")}</div><h3>${esc(m.major)}</h3>
       <div class="champ">🏆 <b>${esc(m.champion || "Winner not entered yet")}</b></div>${pokerHand(m)}
-      ${loc ? `<div class="wx" data-wx="${m.date}|${loc.lat}|${loc.lon}"><span class="muted">Weather…</span></div>` : ""}
+      ${m.wx ? `<div class="wx">${wxHtml(m.wx)}</div>` : loc ? `<div class="wx" data-wx="${m.date}|${loc.lat}|${loc.lon}"><span class="muted">Weather…</span></div>` : ""}
       <dl>${keys.filter(k => m[k]).map(k => `<dt>${esc(k)}</dt><dd>${esc(m[k])}</dd>`).join("")}</dl></article>`; }).join("")}</div>`;
 }
 // Coordinates for a major's course: a course in that complex, else one whose name starts with it, else Richmond.
@@ -354,10 +354,14 @@ async function fillWeather() {
         try { localStorage.setItem(key, JSON.stringify(w)); } catch {}
       } catch { el.innerHTML = `<span class="muted">Weather unavailable</span>`; continue; }
     }
-    const [icon, label] = WX[w.code] || ["🌡️", ""];
-    const rain = w.rain >= 0.01 ? `${w.rain.toFixed(2)} in of rain (${w.wet} of 6 hours wet)` : "No rain";
-    el.innerHTML = `<span class="wxi">${icon}</span><span><b>${Math.round(w.lo)}°–${Math.round(w.hi)}°</b> ${esc(label)} <span class="muted">10am–3pm</span><br><span class="muted">${rain} · wind up to ${Math.round(w.wind)} mph</span></span>`;
+    if (w.rain < 0.01 && w.code > 48) w.code = 3; // no measurable rain: don't call it drizzle
+    el.innerHTML = wxHtml(w);
   }
+}
+function wxHtml(w) {
+  const [icon, label] = WX[w.code] || ["🌡️", ""];
+  const rain = w.rain >= 0.01 ? `${w.rain.toFixed(2)} in of rain (${w.wet || 1} of 6 hours wet)` : "No rain";
+  return `<span class="wxi">${icon}</span><span><b>${Math.round(w.lo)}°–${Math.round(w.hi)}°</b> ${esc(label)} <span class="muted">10am–3pm${w.approx ? ", near Richmond" : ""}</span><br><span class="muted">${rain} · wind up to ${Math.round(w.wind)} mph</span></span>`;
 }
 
 // WHS-style estimate where a published rating exists for the course + tees; otherwise a strokes-over-par benchmark.

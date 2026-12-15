@@ -594,7 +594,7 @@ function modeF() {
     const sc = segScores(g, p.si), scored = hs.filter(h => sc[h]?.s), total = scored.reduce((t, h) => t + sc[h].s, 0), spar = scored.reduce((t, h) => t + segMeta(p.si, g, h).par, 0);
     const mixed = g.mixed && p.si === 0;
     return `<section class="classic-nine"><div class="nine-head"><b>${esc(partName(p))}</b><span class="muted">Par ${par}${yds ? ` · ${yds.toLocaleString()} yd` : ""}</span></div>
-      <table class="classic"><thead><tr><th>Hole</th><th>Par</th><th>Yds</th><th>Score</th><th>FIR</th><th>GIR</th><th>SGIR</th>${mixed ? "<th>Tees</th>" : ""}</tr></thead><tbody>
+      <table class="classic"><thead><tr><th>Hole</th><th>Par</th><th>Yds</th><th>Score</th><th>FIR</th><th>GIR</th><th>GG</th>${mixed ? "<th>Tees</th>" : ""}</tr></thead><tbody>
       ${hs.map(h => { const m = segMeta(p.si, g, h), e = sc[h] || {}, r = row++, c = condMap(g, p.si)[h]; return `<tr class="${c ? "cond" : ""}" title="${c ? esc(c.note || "Changed today") : ""}"><td><b>${h}</b></td><td>${m.par}${c ? "*" : ""}</td><td class="muted">${m.yards ?? "--"}</td>
         <td><input class="classic-score ${cls(e.s, m.par)}" data-cg="${gi}" data-seg="${p.si}" data-hole="${h}" data-row="${r}" data-col="0" value="${e.s ?? ""}" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Hole ${h} score"></td>
         <td><input type="checkbox" data-cg="${gi}" data-seg="${p.si}" data-hole="${h}" data-row="${r}" data-col="1" data-stat="f" ${e.f ? "checked" : ""} ${m.par === 3 ? "disabled" : ""} aria-label="Hole ${h} fairway"></td>
@@ -609,7 +609,7 @@ function modeF() {
       <div class="classic-total"><b>${t.n ? t.s : "--"}</b> <span>${t.n ? toPar(t.s - t.p) : "E"}</span><small class="muted">${t.n} of ${n} holes</small></div>
       ${tees.length > 1 ? `<label class="check"><input type="checkbox" data-classic="mixed" ${g.mixed ? "checked" : ""}> Mixed tees</label>` : ""}
     </div>
-    <p class="muted keys">Type a score and it jumps to the next hole. <b>Enter</b> / <b>↓</b> next hole · <b>↑</b> previous · <b>←</b> <b>→</b> across score, FIR, GIR, SGIR · <b>Space</b> ticks a box.</p>
+    <p class="muted keys">Type a score and it jumps to the next hole. <b>Enter</b> / <b>↓</b> next hole · <b>↑</b> previous · <b>←</b> <b>→</b> across score, FIR, GIR, GG · <b>Space</b> ticks a box.</p>
     <div class="classic-wrap">${partsList().map(side).join("")}</div>
     ${g.savedAt && outing.golfers.length > 1 && gi < outing.golfers.length - 1 ? `<div class="notice">Saved. <button type="button" class="btn" data-act="nextgolfer">Next golfer: ${esc(outing.golfers[gi + 1].name)}</button></div>` : ""}`;
 }
