@@ -221,6 +221,8 @@ async function pickCourse(course) { state.course = course; trace = null; geo = a
 // Drawings are kept on this device; "Send to Claude" copies them so they can be added for everyone.
 let trace = null;
 const TKEY = c => `golfTrace:${c}`;
+// Keep drawings made under a course's old name.
+try { for (const [o, n] of [["The Homestead (Cascades)", "Homestead (Cascades)"]]) { const v = localStorage.getItem(`golfTrace:${o}`); if (v && !localStorage.getItem(`golfTrace:${n}`)) localStorage.setItem(`golfTrace:${n}`, v); localStorage.removeItem(`golfTrace:${o}`); } } catch {}
 function myTraces(c) { try { return JSON.parse(localStorage.getItem(TKEY(c)) || "{}"); } catch { return {}; } }
 function saveTraces(c, t) { try { if (Object.keys(t).length) localStorage.setItem(TKEY(c), JSON.stringify(t)); else localStorage.removeItem(TKEY(c)); } catch {} }
 function withTraces(g, course) {
