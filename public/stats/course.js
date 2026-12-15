@@ -1,5 +1,5 @@
 // Add a course or new tees. Same passcode and /courses endpoint as the score pages.
-import { API, loadData, esc, ask } from "./golf-data.js?v=20261215a";
+import { API, loadData, esc, ask } from "./golf-data.js?v=20261215b";
 const KEY_KEY = "golfEntryKey";
 const $ = s => document.querySelector(s);
 const store = {

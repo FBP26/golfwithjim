@@ -1,4 +1,4 @@
-import { API, loadData, cachedData, expand, resultName, toPar, esc, findDuplicates, fmtDate, ask } from "./golf-data.js?v=20261215a";
+import { API, loadData, cachedData, expand, resultName, toPar, esc, findDuplicates, fmtDate, ask } from "./golf-data.js?v=20261215b";
 
 const DRAFT_KEY = "golfEntryDraft.v1";
 const KEY_KEY = "golfEntryKey";

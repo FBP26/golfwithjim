@@ -100,3 +100,20 @@ export function ask(message, { ok = "OK", cancel = "Cancel" } = {}) {
     document.body.append(d); d.showModal(); d.querySelector(".yes").focus();
   });
 }
+
+// GitHub Pages lets browsers keep a page for up to 10 minutes, so a normal refresh can show an
+// old version. On load, ask the server for the page directly; if its script/style versions differ
+// from the ones running, reload once to pick up the new version.
+(async () => {
+  try {
+    const marks = doc => [...doc.querySelectorAll('script[src*="?v="], link[href*="?v="]')].map(e => e.getAttribute("src") || e.getAttribute("href")).sort().join("|");
+    const res = await fetch(location.pathname + "?fresh=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) return;
+    const live = marks(new DOMParser().parseFromString(await res.text(), "text/html"));
+    if (!live || live === marks(document)) return;
+    const k = "golfReloadedFor", seen = sessionStorage.getItem(k);
+    if (seen === live) return; // already tried once for this version
+    sessionStorage.setItem(k, live);
+    location.reload();
+  } catch {}
+})();
