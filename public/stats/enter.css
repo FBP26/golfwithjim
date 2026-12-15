@@ -79,14 +79,17 @@ main { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; }
 .kcard td.kc.off { background: var(--bg); cursor: default; }
 .kcard td.kc .ks { font-weight: 800; font-size: 28px; line-height: 1; }
 .kcard td.kc b { position: absolute; bottom: 5px; font-size: 13px; font-weight: 800; line-height: 1; padding: 3px 5px; border-radius: 5px; background: #0a7a45; color: #fff; }
-.kcard td.kc b.mf { left: 5px; }
-.kcard td.kc b.mg { right: 5px; }
-.kcard td.kc b.gg { background: #b97a00; }
+.kcard td.kc b.mf { left: 4px; }
+.kcard td.kc b.mg { right: 4px; }
+.kcard td.kc b.gg { background: #b97a00; letter-spacing: -.06em; padding-left: 4px; padding-right: 5px; }
+/* F and GG together: shrink both a bit so they sit side by side without touching */
+.kcard td.kc.both b { font-size: 12px; padding: 2px 3px; letter-spacing: -.04em; }
+.kcard td.kc.both b.mf { left: 3px; } .kcard td.kc.both b.mg { right: 3px; }
 .kcard td.kc.cur { background: #ffcf3a; color: #14201a; box-shadow: inset 0 0 0 3px #e0a800; }
 .kcard td.kc.flash { animation: kflash .5s; }
 .kcard td.tot { font-weight: 800; font-size: 22px; }
 .kcard td.sub, .kcard th.sub { background: var(--brand-soft); }
-@media (min-width: 1400px) { .kcard td.kc { height: 88px; } .kcard td.kc .ks { font-size: 36px; } .kcard td.kc b { font-size: 16px; padding: 3px 6px; } .kcard td.name { font-size: 22px; } .kcard td.tot { font-size: 26px; } .kcard thead th, .kcard .parrow td { font-size: 17px; } }
+@media (min-width: 1400px) { .kcard td.kc { height: 88px; } .kcard td.kc .ks { font-size: 36px; } .kcard td.kc b { font-size: 16px; padding: 3px 6px; } .kcard td.kc.both b { font-size: 13px; padding: 2px 4px; } .kcard td.name { font-size: 22px; } .kcard td.tot { font-size: 26px; } .kcard thead th, .kcard .parrow td { font-size: 17px; } }
 @media (prefers-reduced-motion: reduce) { .kcard td.kc.flash { animation: none; } }
 @keyframes kflash { 40% { background: #ffb3b3; } }
 .kedit { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; background: #fff7df; border: 1px solid #e0a800; border-radius: 10px; padding: 10px 12px; margin: 0 4px 6px; color: #3a2a00; }

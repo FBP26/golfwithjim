@@ -440,7 +440,7 @@ function modeE() {
         if (!mine.includes(h)) return `<td class="kc off"></td>`;
         const e = sc[h] || {}, par = segMeta(p.si, g, h).par; sub += e.s || 0;
         const cur = cursor.seg === p.si && cursor.golfer === gi && cursor.hole === h;
-        return `<td class="kc ${cls(e.s, par)} ${cur ? "cur" : ""}" data-act="kcell" data-seg="${p.si}" data-g="${gi}" data-hole="${h}"><span class="ks">${e.s || ""}</span>${e.f ? '<b class="mf">F</b>' : ""}${e.g === "gir" ? '<b class="mg">G</b>' : ""}${e.g === "sgir" ? '<b class="mg gg">GG</b>' : ""}</td>`;
+        return `<td class="kc ${cls(e.s, par)} ${cur ? "cur" : ""} ${e.f && e.g === "sgir" ? "both" : ""}" data-act="kcell" data-seg="${p.si}" data-g="${gi}" data-hole="${h}"><span class="ks">${e.s || ""}</span>${e.f ? '<b class="mf">F</b>' : ""}${e.g === "gir" ? '<b class="mg">G</b>' : ""}${e.g === "sgir" ? '<b class="mg gg">GG</b>' : ""}</td>`;
       }).join("");
       tot += sub;
       return tds + (showSub ? `<td class="tot sub">${sub || ""}</td>` : "");
