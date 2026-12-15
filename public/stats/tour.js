@@ -156,6 +156,7 @@ function render() {
   const gh = geo?.holes.find(h => h.n === state.hole);
   const rank = new Map(difficulty(course));
   if (state.hole && gh) drawHole(gh); else drawOverview(geo, info);
+  setMovable(!state.hole); // the overview map can be dragged and zoomed; single holes stay fixed
   $("#t-view").classList.toggle("nomap", !geo);
   const i = nums.indexOf(state.hole);
   $("#t-prev").disabled = state.hole === 0; $("#t-next").disabled = i === nums.length - 1;
@@ -240,7 +241,12 @@ function withTraces(g, course) {
   const base = g ? g.holes.filter(h => !t[h.n]) : [];
   return { ...(g || { course }), holes: [...base, ...ns.map(n => ({ n, line: t[n], f: [], mine: true }))].sort((a, b) => a.n - b.n) };
 }
-function setMovable(on) { for (const k of ["dragging", "touchZoom", "scrollWheelZoom"]) on ? map[k].enable() : map[k].disable(); }
+let zoomCtl = null;
+function setMovable(on) {
+  for (const k of ["dragging", "touchZoom", "scrollWheelZoom", "doubleClickZoom"]) on ? map[k].enable() : map[k].disable();
+  zoomCtl ??= L.control.zoom({ position: "topright" });
+  if (on && !zoomCtl._map) zoomCtl.addTo(map); else if (!on && zoomCtl._map) zoomCtl.remove();
+}
 function traceStart() {
   const info = D.courseInfo.get(state.course), prev = geo?.holes.find(h => h.n === state.hole - 1), any = geo?.holes[0];
   const at = prev ? prev.line.at(-1) : any ? any.line[0] : [Number(info?.Latitude) || 37.54, Number(info?.Longitude) || -77.44];
@@ -299,7 +305,7 @@ $("#t-prev").addEventListener("click", () => go(-1));
 $("#t-next").addEventListener("click", () => go(1));
 document.addEventListener("keydown", e => { if (e.target.closest("input, select, textarea")) return; if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); });
 let sw = null; $("#t-view").addEventListener("touchstart", e => { sw = e.touches[0].clientX; }, { passive: true });
-$("#t-view").addEventListener("touchend", e => { if (sw == null) return; const dx = e.changedTouches[0].clientX - sw; sw = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); });
+$("#t-view").addEventListener("touchend", e => { if (sw == null || !state.hole) { sw = null; return; } const dx = e.changedTouches[0].clientX - sw; sw = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); });
 addEventListener("resize", () => { clearTimeout(window.__rt); window.__rt = setTimeout(render, 150); });
 
 (async function start() {
