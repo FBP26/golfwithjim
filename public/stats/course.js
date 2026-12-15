@@ -92,6 +92,46 @@ cf.addEventListener("submit", async event => {
   const body = await res.json().catch(() => ({}));
   if (res.status === 401) store.del(KEY_KEY);
   statusEl.textContent = res.ok ? "Saved. It's now in the Course list on the score pages." : body.error || `HTTP ${res.status}`;
-  if (res.ok) loadData({ fresh: true }).catch(() => {});
+  if (res.ok) loadData({ fresh: true }).then(d => { cdData = d; cdFill(cf.elements.course.value); }).catch(() => {});
 });
 
+
+// ---------- Course details: address, map, and each saved tee's par, yards, rating and slope, to check against the card ----------
+let cdData = null;
+function cdRender() {
+  const sel = $("#cd-course"), body = $("#cd-body"); if (!cdData || !sel) return;
+  const name = sel.value, info = cdData.courseInfo.get(name) || {};
+  const tees = [...(cdData.layouts.get(name) || new Map()).entries()];
+  const rate = (t, g) => (cdData.ratings || []).find(r => r.course === name && r.tees === t && r.gender === g);
+  const lat = Number(info.Latitude), lon = Number(info.Longitude), hasLoc = Number.isFinite(lat) && Number.isFinite(lon) && (lat || lon);
+  const addr = [info.Address, [[info.City, info.State].filter(Boolean).join(", "), info.Zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const missing = [];
+  if (!info.Address) missing.push("address"); if (!hasLoc) missing.push("location");
+  const rows = tees.map(([t, holes]) => {
+    const par = holes.reduce((a, h) => a + (h.par || 0), 0), yds = holes.reduce((a, h) => a + (h.yards || 0), 0);
+    const m = rate(t, "M"), w = rate(t, "W");
+    if (holes.length === 18 && !m && !w) missing.push(`${t} rating/slope`);
+    const rs = r => r ? `${r.rating.toFixed(1)} / ${r.slope}` : `<span class="muted">–</span>`;
+    const yWarn = (m || w) && yds && Math.abs(((m || w).yards || yds) - yds) > 0 ? ` <span class="warn" title="Official yards ${(m || w).yards}">≠ ${(m || w).yards}</span>` : "";
+    return `<tr><td><b>${esc(t)}</b></td><td class="n">${holes.length}</td><td class="n">${par}</td><td class="n">${yds ? yds.toLocaleString("en-US") : "–"}${yWarn}</td><td class="n">${rs(m)}</td><td class="n">${rs(w)}</td></tr>`;
+  }).join("");
+  const src = [...new Set((cdData.ratings || []).filter(r => r.course === name).map(r => r.source).filter(Boolean))];
+  body.innerHTML = `
+    <dl class="cd-info">
+      <dt>Address</dt><dd>${addr ? esc(addr) : '<span class="muted">not saved</span>'}</dd>
+      <dt>Location</dt><dd>${hasLoc ? `${lat.toFixed(5)}, ${lon.toFixed(5)} · <a href="https://www.google.com/maps/search/?api=1&query=${lat},${lon}" target="_blank" rel="noopener">open map</a>` : '<span class="muted">not saved</span>'}</dd>
+    </dl>
+    <div class="scroll"><table class="data cd-tees"><thead><tr><th>Tees</th><th class="n">Holes</th><th class="n">Par</th><th class="n">Yards</th><th class="n">Men rating / slope</th><th class="n">Women rating / slope</th></tr></thead><tbody>${rows || '<tr><td colspan="6" class="muted">No tees saved yet.</td></tr>'}</tbody></table></div>
+    ${src.length ? `<p class="muted cd-src">Ratings from ${src.map(esc).join(", ")}.</p>` : ""}
+    ${missing.length ? `<p class="cd-missing">Missing: ${missing.map(esc).join(", ")}. Ask Claude to look it up.</p>` : `<p class="cd-ok">Everything's filled in. Compare it with the card.</p>`}`;
+}
+function cdFill(prefer) {
+  if (!cdData) return;
+  const sel = $("#cd-course"); const names = [...cdData.courseInfo.keys()].sort((a, b) => a.localeCompare(b));
+  const want = names.find(n => n.toLowerCase() === (prefer || "").trim().toLowerCase()) || sel.value || names[0];
+  sel.innerHTML = names.map(n => `<option ${n === want ? "selected" : ""}>${esc(n)}</option>`).join("");
+  cdRender();
+}
+$("#cd-course")?.addEventListener("change", cdRender);
+cf.elements.course.addEventListener("change", () => cdFill(cf.elements.course.value));
+loadData({ fresh: true }).then(d => { cdData = d; cdFill(new URLSearchParams(location.search).get("course") || "Dominion Club"); }).catch(() => { $("#cd-body").innerHTML = '<p class="muted">Couldn\'t load course details.</p>'; });

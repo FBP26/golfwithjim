@@ -187,3 +187,17 @@ body.wide main { max-width: min(1800px, calc(100vw - 16px)); }
 .suggest li.on, .suggest li:hover { background: rgba(10,122,69,.22); }
 .suggest li.added { opacity: .5; }
 .suggest li b { text-decoration: underline; }
+
+/* course details on the Add a course page */
+.cd-card { margin-top: 16px; }
+.cd-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.cd-head h2 { margin: 0; font-size: 20px; }
+.cd-head .field { min-width: 240px; }
+.cd-info { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 14px 0; }
+.cd-info dt { color: var(--muted); }
+.cd-info dd { margin: 0; }
+.cd-tees td.n, .cd-tees th.n { text-align: right; }
+.cd-tees .warn { color: #b26b00; font-weight: 700; }
+.cd-missing { color: #b26b00; font-weight: 700; }
+.cd-ok { color: #0a7a45; font-weight: 600; }
+.cd-src { font-size: 13px; }

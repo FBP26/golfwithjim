@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#15392a">
 <link rel="icon" href="../golf-icon.svg">
 <link rel="stylesheet" href="golf.css?v=20261122d">
-<link rel="stylesheet" href="enter.css?v=20261122d">
+<link rel="stylesheet" href="enter.css?v=20261214o">
 </head>
 <body>
 <header class="top">
@@ -33,6 +33,10 @@
       <div class="row"><button class="btn primary" type="submit">Save course</button><span id="course-status" class="muted" role="status"></span></div>
     </form>
   </section>
+  <section class="card cd-card">
+    <div class="cd-head"><h2>Course details</h2><label class="field">Course<select id="cd-course"></select></label></div>
+    <div id="cd-body" class="cd-body"><p class="muted">Loading…</p></div>
+  </section>
 </main>
 
 <dialog id="key-dialog">
@@ -43,6 +47,6 @@
     <div class="row"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok">Save passcode</button></div>
   </form>
 </dialog>
-<script type="module" src="course.js?v=20261214c"></script>
+<script type="module" src="course.js?v=20261214d"></script>
 </body>
 </html>
