@@ -250,7 +250,20 @@ function bestDealsHtml(filtered) {
 function staleCoursesHtml() {
   if (!state.staleCourses?.length) return "";
   const since = value => value ? new Date(value).toLocaleDateString([], { month: "short", day: "numeric" }) : "a while";
-  return `<p class="stale-courses" role="status">Not updating: ${state.staleCourses.map(item => `${escapeHtml(shortCourseName(item.course))} (since ${since(item.lastSuccessfulAt)})`).join(", ")}. Prices shown for these may be out of date.</p>`;
+  // Group by booking site so one site outage is one short line instead of a wall of course names.
+  const groups = new Map();
+  for (const item of state.staleCourses) {
+    const site = /GolfNow/i.test(item.error || "") ? "GolfNow" : /TeeItUp/i.test(item.error || "") ? "TeeItUp" : /Chronogolf/i.test(item.error || "") ? "Chronogolf" : /ForeUp/i.test(item.error || "") ? "ForeUp" : "Other";
+    const g = groups.get(site) || { items: [], oldest: null };
+    g.items.push(item); if (!g.oldest || (item.lastSuccessfulAt || "") < g.oldest) g.oldest = item.lastSuccessfulAt;
+    groups.set(site, g);
+  }
+  const lines = [...groups].map(([site, g]) => {
+    const names = g.items.map(item => escapeHtml(shortCourseName(item.course))).toSorted((a, b) => a.localeCompare(b)).join(", ");
+    const who = site === "Other" ? `${g.items.length} course${g.items.length === 1 ? "" : "s"}` : `${g.items.length} ${site} course${g.items.length === 1 ? "" : "s"}`;
+    return `<details><summary><b>${who}</b> not updating since ${since(g.oldest)}${site === "GolfNow" ? " (GolfNow is refusing the updater)" : ""}</summary><small>${names}</small></details>`;
+  }).join("");
+  return `<div class="stale-courses" role="status">${lines}<small>Prices shown for these may be out of date.</small></div>`;
 }
 
 function renderResults() {
