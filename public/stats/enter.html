@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#15392a">
 <link rel="icon" href="../golf-icon.svg">
 <link rel="stylesheet" href="golf.css?v=20261122e">
-<link rel="stylesheet" href="enter.css?v=20261215c">
+<link rel="stylesheet" href="enter.css?v=20261215d">
 </head>
 <body>
 <header class="top">
@@ -42,11 +42,9 @@
     <div id="golfers" class="golfer-list" aria-live="polite"></div>
   </section>
 
-  <div class="tabs mode-tabs" role="tablist" aria-label="How to enter">
-    <a class="tablink" href="keypad.html">Phone keypad</a>
-    <button role="tab" data-mode="C" type="button">C · Phone card</button>
-    <button role="tab" data-mode="E" type="button">E · Computer grid</button>
-    <button role="tab" data-mode="F" type="button">F · Classic scorecard</button>
+  <div class="mode-tabs" role="tablist" aria-label="How to enter scores">
+    <div class="mt-group"><span class="mt-lab">Computer</span><button role="tab" data-mode="E" type="button">Grid</button><button role="tab" data-mode="F" type="button">Classic scorecard</button></div>
+    <div class="mt-group"><span class="mt-lab">Phone</span><button role="tab" data-mode="K" type="button">Keypad</button><button role="tab" data-mode="C" type="button">Card</button></div>
   </div>
 
   <div id="dupwarn" class="dupwarn" role="alert" hidden></div>
@@ -68,6 +66,6 @@
     <div class="row"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok">Save passcode</button></div>
   </form>
 </dialog>
-<script type="module" src="enter.js?v=20261215h"></script>
+<script type="module" src="enter.js?v=20261215i"></script>
 </body>
 </html>

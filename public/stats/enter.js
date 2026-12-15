@@ -13,7 +13,7 @@ const todayIso = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New
 
 let data = null;
 let outing = freshOuting();
-let mode = ["C", "E", "F"].includes(store.get("golfEntryMode")) ? store.get("golfEntryMode") : "E";
+let mode = ["K", "C", "E", "F"].includes(store.get("golfEntryMode")) ? store.get("golfEntryMode") : "E";
 const cursor = { golfer: 0, hole: null, down: true, seg: 0 };
 
 function freshOuting() {
@@ -254,39 +254,6 @@ function modeB() {
     }).join("")}`;
 }
 
-function cardGrid(desk) {
-  const holes = allHoles();
-  const front = holes.filter(h => h <= 9), back = holes.filter(h => h >= 10);
-  const head = `<tr><th>${desk ? "Golfer" : "Hole"}</th>${desk ? [...front.map(h => `<th>${h}<br><span class="muted">${holeMeta(null, h).par}</span></th>`), front.length ? "<th>OUT</th>" : "", ...back.map(h => `<th>${h}<br><span class="muted">${holeMeta(null, h).par}</span></th>`), back.length ? "<th>IN</th>" : "", "<th>TOT</th>"].join("") : `<th>Par</th>${outing.golfers.map(g => `<th>${esc(g.name)}</th>`).join("")}`}</tr>`;
-  if (desk) {
-    const rows = outing.golfers.map((g, gi) => {
-      const cell = h => { if (!planHoles(g).includes(h)) return "<td></td>"; const e = g.scores[h] || {}; const par = holeMeta(g, h).par; const v = e.s ? `${e.s}${e.f ? "f" : ""}${e.g === "gir" ? "g" : e.g === "sgir" ? "gg" : ""}` : ""; return `<td><input class="${cls(e.s, par)}" data-g="${gi}" data-hole="${h}" value="${v}" inputmode="text" autocomplete="off" aria-label="${esc(g.name)} hole ${h}"></td>`; };
-      const sum = hs => hs.reduce((s, h) => s + (g.scores[h]?.s || 0), 0) || "";
-      return `<tr><td class="name">${esc(g.name)}</td>${front.map(cell).join("")}${front.length ? `<td class="tot">${sum(front)}</td>` : ""}${back.map(cell).join("")}${back.length ? `<td class="tot">${sum(back)}</td>` : ""}<td class="tot">${sum(holes) || ""}</td></tr>`;
-    });
-    return `<table class="cardgrid desk">${head}${rows.join("")}</table>`;
-  }
-  const rows = holes.map(h => `<tr><th>${h}</th><th>${holeMeta(null, h).par}</th>${outing.golfers.map((g, gi) => {
-    if (!planHoles(g).includes(h)) return "<td></td>";
-    const e = g.scores[h] || {}, par = holeMeta(g, h).par;
-    const marks = g.track ? `${e.f ? "F" : ""}${e.g === "gir" ? "G" : e.g === "sgir" ? "SG" : ""}` : "";
-    return `<td><div class="cell ${cls(e.s, par)} ${cursor.golfer === gi && cursor.hole === h ? "cur" : ""}" data-act="cell" data-g="${gi}" data-hole="${h}" role="button" tabindex="0" aria-label="${esc(g.name)} hole ${h}">${e.s || ""}${marks ? `<sup>${marks}</sup>` : ""}</div></td>`;
-  }).join("")}</tr>`);
-  const tot = `<tr><th>Tot</th><th>${holes.reduce((s, h) => s + holeMeta(null, h).par, 0)}</th>${outing.golfers.map(g => `<td class="tot">${totals(g).s || ""}</td>`).join("")}</tr>`;
-  return `<table class="cardgrid">${head}${rows.join("")}${tot}</table>`;
-}
-
-function modeC() {
-  const holes = allHoles();
-  if (!holes.includes(cursor.hole)) cursor.hole = holes[0];
-  const g = outing.golfers[Math.min(cursor.golfer, outing.golfers.length - 1)];
-  return `<div class="row"><span class="muted">${esc(g.name)} · hole ${cursor.hole} · par ${holeMeta(g, cursor.hole).par}</span>
-      <div class="tabs" role="group" aria-label="Fill order"><button type="button" data-act="dir" data-down="1" aria-selected="${cursor.down}">Down each golfer ↓</button><button type="button" data-act="dir" data-down="0" aria-selected="${!cursor.down}">Across each hole →</button></div></div>
-    <div class="gridwrap">${cardGrid(false)}</div>
-    <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-act="key" data-k="${n}">${n}</button>`).join("")}
-      <button type="button" class="mk" data-act="key" data-k="f">F</button><button type="button" class="mk" data-act="key" data-k="g">G</button><button type="button" data-act="key" data-k="del" aria-label="Delete">⌫</button></div>`;
-}
-
 let scanRows = null;
 function modeD() {
   const sample = outing.golfers.length ? outing.golfers.slice(0, 3).map(g => `${g.name}  ${planHoles(g).map(h => g.scores[h]?.s ?? "").join(" ").trim()}`).join("\n") : "";
@@ -475,12 +442,10 @@ function modeE() {
       <label class="grow">Reason<input id="ke-note" maxlength="300" value="${esc(c.note || "Under repair")}"></label>
       <button type="button" class="btn primary" data-act="keapply">Apply to everyone</button>${c.par !== undefined || c.yards !== undefined ? `<button type="button" class="btn" data-act="keclear">Back to normal</button>` : ""}<button type="button" class="btn" data-act="kecancel">Cancel</button></div>`;
   }
-  const adds = addOptions();
   return `${ed}<div class="gridwrap kgrid" id="kgrid" tabindex="0" aria-label="Scorecard. Type scores here.">
     <table class="kcard" style="min-width:${kNeed = 150 + 64 + parts.reduce((n, p) => n + p.holes.length * 56 + (showSub ? 64 : 0), 0)}px"><colgroup><col class="cname">${parts.map(p => p.holes.map(() => "<col>").join("") + (showSub ? '<col class="csub">' : "")).join("")}<col class="csub"></colgroup>
     <thead>${multi ? `<tr class="segrow"><th></th>${segHead}<th></th></tr>` : ""}<tr><th></th>${holeHead}<th class="sub">Tot</th></tr></thead>
-    <tbody><tr class="parrow"><td class="name">Par</td>${parRow}<td class="par sub">${parTot}</td></tr>${rows}</tbody></table></div>
-    <div class="addnine"><span>Played more holes?</span>${adds.map(o => `<button type="button" class="btn" data-act="segadd" data-course="${esc(o.course)}" data-plan="${o.plan}">+ ${esc(o.label)}</button>`).join("")}</div>`;
+    <tbody><tr class="parrow"><td class="name">Par</td>${parRow}<td class="par sub">${parTot}</td></tr>${rows}</tbody></table></div>`;
 }
 function kAdvance() {
   const g = outing.golfers[cursor.golfer], hs = segHoles(cursor.seg, g), i = hs.indexOf(cursor.hole);
@@ -490,6 +455,209 @@ function kAdvance() {
   toast("Last box. Press Save when you're done.");
 }
 function kRender() { renderMode(); $("#kgrid")?.focus({ preventScroll: true }); }
+// ---------- shared across all layouts: parts (nines), per-hole access, totals ----------
+// A "part" is one nine in play order (an 18 is two parts, Out and In), like the columns on a paper card.
+function partsList() {
+  const all = segs(), multi = all.length > 1;
+  return all.flatMap((s, si) => {
+    const hs = segAllHoles(si);
+    if (hs.length > 9) return [{ si, holes: hs.filter(h => h <= 9), sub: "Out" }, { si, holes: hs.filter(h => h >= 10), sub: "In" }];
+    return hs.length ? [{ si, holes: hs, sub: multi ? shortName(s.course) : (hs[0] >= 10 ? "In" : "Out") }] : [];
+  });
+}
+function partName(p) {
+  const multi = segs().length > 1, nine = p.sub === "Out" ? "Front 9" : p.sub === "In" ? "Back 9" : "";
+  return multi ? `${p.si + 1}. ${segLabel(p.si)}${nine && segAllHoles(p.si).length > 9 ? ` · ${nine}` : ""}` : nine || p.sub;
+}
+function flatFor(g) { return segs().flatMap((_, si) => segHoles(si, g).map(h => ({ si, h }))); }
+function flatAll() { return partsList().flatMap(p => p.holes.map(h => ({ si: p.si, h }))); }
+const samePos = (a, si, h) => a.si === si && a.h === h;
+function scoreAt(g, si, h) { return segScores(g, si)[h]; }
+function setScoreAt(g, si, h, s) {
+  const par = segMeta(si, g, h).par;
+  if (s < 1 || s > par + 3) { toast(`Max is triple bogey (${par + 3}) on a par ${par}.`); return false; }
+  const sc = segScores(g, si); (sc[h] = sc[h] || {}).s = s;
+  g.savedAt = null; saveDraft(); return true;
+}
+function markAt(g, si, h, mark) {
+  const par = segMeta(si, g, h).par, sc = segScores(g, si), e = sc[h] || (sc[h] = {});
+  if (mark === "f") { if (par === 3) return; e.f = !e.f; }
+  if (mark === "g") e.g = e.g === "gir" ? null : "gir";
+  if (mark === "sg") { if (par === 3) return; e.g = e.g === "sgir" ? null : "sgir"; }
+  g.track = true; g.savedAt = null; saveDraft();
+}
+function golferTotals(g) {
+  let s = 0, p = 0, n = 0;
+  segs().forEach((_, si) => { const sc = segScores(g, si); for (const h of segHoles(si, g)) if (sc[h]?.s) { s += sc[h].s; p += segMeta(si, g, h).par; n++; } });
+  return { s, p, n, label: n ? `${s} (${toPar(s - p)}) thru ${n}` : "no scores yet" };
+}
+function partTotal(g, p) { let s = 0, n = 0; const sc = segScores(g, p.si); for (const h of p.holes) if (sc[h]?.s) { s += sc[h].s; n++; } return { s, n }; }
+const markText = e => `${e?.f ? "F" : ""}${e?.g === "gir" ? "G" : e?.g === "sgir" ? "GG" : ""}`;
+
+// ---------- Phone keypad: light up Fairway / Green / GG, tap the result, it moves to the next hole ----------
+const kp = { f: false, g: null, at: "" };
+function modeK() {
+  cursor.golfer = Math.max(0, Math.min(cursor.golfer, outing.golfers.length - 1));
+  const g = outing.golfers[cursor.golfer], flat = flatFor(g), multi = segs().length > 1;
+  if (!flat.some(x => samePos(x, cursor.seg, cursor.hole))) { const open = flat.find(x => !scoreAt(g, x.si, x.h)?.s) || flat[0]; cursor.seg = open.si; cursor.hole = open.h; }
+  const si = cursor.seg, h = cursor.hole, m = segMeta(si, g, h), par = m.par, cond = condMap(g, si)[h];
+  const at = `${cursor.golfer}|${si}|${h}`;
+  if (kp.at !== at) { const e = scoreAt(g, si, h) || {}; kp.f = !!e.f; kp.g = e.g === "gir" || e.g === "sgir" ? e.g : null; kp.at = at; }
+  const who = outing.golfers.map((x, i) => { const t = golferTotals(x); return `<button type="button" data-act="kpgolfer" data-g="${i}" aria-pressed="${i === cursor.golfer}">${esc(x.name)}${t.n ? ` <small>${t.s}</small>` : ""}</button>`; }).join("");
+  const nines = partsList().map(p => {
+    const mine = segHoles(p.si, g), t = partTotal(g, p);
+    const cells = p.holes.map(x => {
+      if (!mine.includes(x)) return `<span class="kpc off"></span>`;
+      const e = scoreAt(g, p.si, x) || {}, pp = segMeta(p.si, g, x).par;
+      return `<button type="button" class="kpc ${cls(e.s, pp)} ${p.si === si && x === h ? "cur" : ""}" data-act="kphole" data-seg="${p.si}" data-hole="${x}" aria-label="Hole ${x}${e.s ? `, ${e.s}` : ""}"><small>${x}</small><b>${e.s || ""}</b><i>${markText(e)}</i></button>`;
+    }).join("");
+    return `<div class="kpn"><div class="kpn-h"><span>${esc(partName(p))}</span><b>${t.n ? t.s : ""}</b></div><div class="kpn-c">${cells}</div></div>`;
+  }).join("");
+  const res = [-2, -1, 0, 1, 2, 3].map(dd => { const v = par + dd; return v < 1 ? `<button type="button" disabled><b>–</b><span>${names[dd]}</span></button>` : `<button type="button" class="${cls(v, par)} ${scoreAt(g, si, h)?.s === v ? "picked" : ""}" data-act="kpscore" data-s="${v}"><b>${v}</b><span>${v === 1 ? "Ace" : names[dd]}</span></button>`; }).join("");
+  const i = flat.findIndex(x => samePos(x, si, h));
+  return `<div class="kpi">
+    <div class="kpi-who" role="group" aria-label="Golfer">${who}</div>
+    <div class="kpi-nines">${nines}</div>
+    <div class="kpi-hole"><h3>${multi ? `${esc(segLabel(si))} · ` : ""}Hole ${h}</h3><span>Par ${par}${m.yards ? ` · ${m.yards} yds` : ""}${m.handicap ? ` · Hcp ${m.handicap}` : ""}</span>${cond ? `<span class="kpi-cond">${esc(cond.note || "Changed today")}</span>` : ""}</div>
+    <div class="kpi-tog">
+      <button type="button" data-act="kptog" data-m="f" aria-pressed="${kp.f && par !== 3}" ${par === 3 ? "disabled" : ""}>${par === 3 ? "No fairway" : "Fairway"}</button>
+      <button type="button" data-act="kptog" data-m="g" aria-pressed="${kp.g === "gir"}">Green</button>
+      <button type="button" data-act="kptog" data-m="sg" aria-pressed="${kp.g === "sgir" && par !== 3}" ${par === 3 ? "disabled" : ""}>${par === 3 ? "No GG" : "GG"}</button>
+    </div>
+    <div class="kpi-res">${res}</div>
+    <div class="kpi-nav"><button type="button" class="btn" data-act="kpback" ${i <= 0 ? "disabled" : ""}>‹ Back</button><button type="button" class="btn" data-act="kpclear" ${scoreAt(g, si, h)?.s ? "" : "disabled"}>Clear hole</button><button type="button" class="btn" data-act="kpnext">${i < flat.length - 1 ? "Next hole ›" : cursor.golfer < outing.golfers.length - 1 ? "Next golfer ›" : "Done"}</button></div>
+  </div>`;
+}
+function kpMove(step) {
+  const g = outing.golfers[cursor.golfer], flat = flatFor(g), i = flat.findIndex(x => samePos(x, cursor.seg, cursor.hole));
+  const n = flat[i + step];
+  if (n) { cursor.seg = n.si; cursor.hole = n.h; return; }
+  if (step > 0 && cursor.golfer < outing.golfers.length - 1) { cursor.golfer++; const f = flatFor(outing.golfers[cursor.golfer]); const o = f.find(x => !scoreAt(outing.golfers[cursor.golfer], x.si, x.h)?.s) || f[0]; cursor.seg = o.si; cursor.hole = o.h; toast(`${g.name} done: ${golferTotals(g).label}. Now ${outing.golfers[cursor.golfer].name}.`); return; }
+  if (step > 0) toast("Last hole. Press Save when you're done.");
+}
+
+// ---------- Phone card: holes down the side, a column per golfer, number pad at the bottom ----------
+function modeC() {
+  cursor.golfer = Math.max(0, Math.min(cursor.golfer, outing.golfers.length - 1));
+  const flatU = flatAll();
+  if (!flatU.some(x => samePos(x, cursor.seg, cursor.hole))) { cursor.seg = flatU[0].si; cursor.hole = flatU[0].h; }
+  const g = outing.golfers[cursor.golfer], multi = segs().length > 1, g0 = outing.golfers[0];
+  const head = `<tr><th>Hole</th><th>Par</th>${outing.golfers.map((x, gi) => `<th class="${gi === cursor.golfer ? "on" : ""}">${esc(x.name)}</th>`).join("")}</tr>`;
+  let parAll = 0;
+  const body = partsList().map(p => {
+    const parSum = p.holes.reduce((t, h) => t + segMeta(p.si, g0, h).par, 0); parAll += parSum;
+    const rows = p.holes.map(h => `<tr><th>${h}</th><th class="muted">${segMeta(p.si, g0, h).par}${condMap(g0, p.si)[h] ? "*" : ""}</th>${outing.golfers.map((x, gi) => {
+      if (!segHoles(p.si, x).includes(h)) return "<td></td>";
+      const e = scoreAt(x, p.si, h) || {}, par = segMeta(p.si, x, h).par, mk = markText(e);
+      return `<td><div class="cell ${cls(e.s, par)} ${cursor.golfer === gi && samePos({ si: cursor.seg, h: cursor.hole }, p.si, h) ? "cur" : ""}" data-act="cell" data-g="${gi}" data-seg="${p.si}" data-hole="${h}" role="button" tabindex="0" aria-label="${esc(x.name)} hole ${h}">${e.s || ""}${mk ? `<sup>${mk}</sup>` : ""}</div></td>`;
+    }).join("")}</tr>`).join("");
+    const sub = `<tr class="subrow"><th colspan="2">${esc(p.sub)} <span class="muted">${parSum}</span></th>${outing.golfers.map(x => { const t = partTotal(x, p); return `<td class="tot">${t.n ? t.s : ""}</td>`; }).join("")}</tr>`;
+    return (multi ? `<tr class="partrow"><th colspan="${2 + outing.golfers.length}">${esc(partName(p))}</th></tr>` : "") + rows + sub;
+  }).join("");
+  const tot = `<tr class="subrow"><th colspan="2">Total <span class="muted">${parAll}</span></th>${outing.golfers.map(x => `<td class="tot">${golferTotals(x).s || ""}</td>`).join("")}</tr>`;
+  const m = segMeta(cursor.seg, g, cursor.hole);
+  return `<div class="row"><span class="muted"><b>${esc(g.name)}</b> · ${multi ? `${esc(segLabel(cursor.seg))} ` : ""}hole ${cursor.hole} · par ${m.par}</span>
+      <div class="tabs" role="group" aria-label="Fill order"><button type="button" data-act="dir" data-down="1" aria-selected="${cursor.down}">Down each golfer ↓</button><button type="button" data-act="dir" data-down="0" aria-selected="${!cursor.down}">Across each hole →</button></div></div>
+    <div class="gridwrap"><table class="cardgrid">${head}${body}${tot}</table></div>
+    <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-act="key" data-k="${n}">${n}</button>`).join("")}
+      <button type="button" class="mk" data-act="key" data-k="f">F</button><button type="button" class="mk" data-act="key" data-k="g">G</button><button type="button" class="mk" data-act="key" data-k="sg">GG</button><button type="button" data-act="key" data-k="del" aria-label="Delete">⌫</button></div>`;
+}
+function keypad(k) {
+  const g = outing.golfers[cursor.golfer]; if (!g) return;
+  if (k === "f" || k === "g" || k === "sg") { markAt(g, cursor.seg, cursor.hole, k); renderMode(); return; }
+  if (k === "del") { delete segScores(g, cursor.seg)[cursor.hole]; g.savedAt = null; saveDraft(); renderMode(); return; }
+  if (!setScoreAt(g, cursor.seg, cursor.hole, Number(k))) return;
+  advanceCursor(); renderMode();
+}
+function advanceCursor() {
+  const g = outing.golfers[cursor.golfer];
+  if (cursor.down) {
+    const f = flatFor(g), i = f.findIndex(x => samePos(x, cursor.seg, cursor.hole));
+    if (f[i + 1]) { cursor.seg = f[i + 1].si; cursor.hole = f[i + 1].h; }
+    else if (cursor.golfer < outing.golfers.length - 1) { cursor.golfer++; const n = flatFor(outing.golfers[cursor.golfer])[0]; cursor.seg = n.si; cursor.hole = n.h; }
+    return;
+  }
+  for (let gi = cursor.golfer + 1; gi < outing.golfers.length; gi++) if (segHoles(cursor.seg, outing.golfers[gi]).includes(cursor.hole)) { cursor.golfer = gi; return; }
+  const u = flatAll(), i = u.findIndex(x => samePos(x, cursor.seg, cursor.hole));
+  if (u[i + 1]) { cursor.golfer = 0; cursor.seg = u[i + 1].si; cursor.hole = u[i + 1].h; }
+}
+
+// ---------- Classic scorecard: one golfer at a time, a table per nine ----------
+function modeF() {
+  const gi = Math.max(0, Math.min(cursor.golfer, outing.golfers.length - 1)), g = outing.golfers[gi];
+  const tees = teesFor(outing.course), multi = segs().length > 1;
+  let row = 0;
+  const side = p => {
+    const mine = segHoles(p.si, g), hs = p.holes.filter(h => mine.includes(h));
+    if (!hs.length) return "";
+    const par = hs.reduce((t, h) => t + segMeta(p.si, g, h).par, 0), yds = hs.reduce((t, h) => t + (segMeta(p.si, g, h).yards || 0), 0);
+    const sc = segScores(g, p.si), scored = hs.filter(h => sc[h]?.s), total = scored.reduce((t, h) => t + sc[h].s, 0), spar = scored.reduce((t, h) => t + segMeta(p.si, g, h).par, 0);
+    const mixed = g.mixed && p.si === 0;
+    return `<section class="classic-nine"><div class="nine-head"><b>${esc(partName(p))}</b><span class="muted">Par ${par}${yds ? ` · ${yds.toLocaleString()} yd` : ""}</span></div>
+      <table class="classic"><thead><tr><th>Hole</th><th>Par</th><th>Yds</th><th>Score</th><th>FIR</th><th>GIR</th><th>SGIR</th>${mixed ? "<th>Tees</th>" : ""}</tr></thead><tbody>
+      ${hs.map(h => { const m = segMeta(p.si, g, h), e = sc[h] || {}, r = row++, c = condMap(g, p.si)[h]; return `<tr class="${c ? "cond" : ""}" title="${c ? esc(c.note || "Changed today") : ""}"><td><b>${h}</b></td><td>${m.par}${c ? "*" : ""}</td><td class="muted">${m.yards ?? "--"}</td>
+        <td><input class="classic-score ${cls(e.s, m.par)}" data-cg="${gi}" data-seg="${p.si}" data-hole="${h}" data-row="${r}" data-col="0" value="${e.s ?? ""}" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Hole ${h} score"></td>
+        <td><input type="checkbox" data-cg="${gi}" data-seg="${p.si}" data-hole="${h}" data-row="${r}" data-col="1" data-stat="f" ${e.f ? "checked" : ""} ${m.par === 3 ? "disabled" : ""} aria-label="Hole ${h} fairway"></td>
+        <td><input type="checkbox" data-cg="${gi}" data-seg="${p.si}" data-hole="${h}" data-row="${r}" data-col="2" data-stat="g" ${e.g === "gir" ? "checked" : ""} aria-label="Hole ${h} green in regulation" title="Putting for birdie"></td>
+        <td><input type="checkbox" data-cg="${gi}" data-seg="${p.si}" data-hole="${h}" data-row="${r}" data-col="3" data-stat="sg" ${e.g === "sgir" ? "checked" : ""} ${m.par === 3 ? "disabled" : ""} aria-label="Hole ${h} super green" title="Putting for eagle"></td>
+        ${mixed ? `<td><select data-cg="${gi}" data-hole-tees="${h}" aria-label="Hole ${h} tees">${tees.map(t => `<option ${t === holeTees(g, h) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></td>` : ""}</tr>`; }).join("")}
+      </tbody></table><div class="nine-total"><b>${esc(p.sub)} ${scored.length ? total : "--"}</b> <span class="muted">${scored.length ? toPar(total - spar) : "--"} · ${scored.length} of ${hs.length} holes</span></div></section>`;
+  };
+  const t = golferTotals(g), n = flatFor(g).length;
+  return `<div class="card classic-head">
+      <label class="field">Golfer<select data-act="pickgolfer">${outing.golfers.map((x, i) => `<option value="${i}" ${i === gi ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
+      <div class="classic-total"><b>${t.n ? t.s : "--"}</b> <span>${t.n ? toPar(t.s - t.p) : "E"}</span><small class="muted">${t.n} of ${n} holes</small></div>
+      ${tees.length > 1 ? `<label class="check"><input type="checkbox" data-classic="mixed" ${g.mixed ? "checked" : ""}> Mixed tees</label>` : ""}
+    </div>
+    <p class="muted keys">Type a score and it jumps to the next hole. <b>Enter</b> / <b>↓</b> next hole · <b>↑</b> previous · <b>←</b> <b>→</b> across score, FIR, GIR, SGIR · <b>Space</b> ticks a box.</p>
+    <div class="classic-wrap">${partsList().map(side).join("")}</div>
+    ${g.savedAt && outing.golfers.length > 1 && gi < outing.golfers.length - 1 ? `<div class="notice">Saved. <button type="button" class="btn" data-act="nextgolfer">Next golfer: ${esc(outing.golfers[gi + 1].name)}</button></div>` : ""}`;
+}
+function classicMove(from, rowStep, colStep) {
+  const all = [...document.querySelectorAll("#mode [data-col][data-row]")];
+  const row = Number(from.dataset.row), col = Number(from.dataset.col);
+  let target;
+  if (rowStep) { const r = row + rowStep; target = all.find(i => Number(i.dataset.row) === r && Number(i.dataset.col) === col && !i.disabled) || all.find(i => Number(i.dataset.row) === r && i.dataset.col === "0"); }
+  else { const cells = all.filter(i => Number(i.dataset.row) === row && !i.disabled); target = cells[cells.indexOf(from) + colStep]; }
+  if (target) { target.focus(); target.select?.(); }
+  return target;
+}
+
+// ---------- the same options under every layout: more holes, holes changed today, notes ----------
+const exOpen = { cond: false, notes: false };
+let exSel = "";
+function applyCond(si, hole, par, yards, note) {
+  if (!(par >= 3 && par <= 6)) { toast("Par must be 3 to 6."); return false; }
+  for (const x of outing.golfers) {
+    if (!segHoles(si, x).includes(hole)) continue;
+    const b = segBase(si, x, hole), m = condMap(x, si);
+    if (par === b.par && (yards ?? null) === (b.yards ?? null)) delete m[hole];
+    else m[hole] = { par, yards, note: note || "Temporary change" };
+    x.savedAt = null;
+  }
+  saveDraft(); return true;
+}
+function extrasHtml() {
+  const all = segs(), multi = all.length > 1, g0 = outing.golfers[0];
+  const more = `<div class="ex-row"><b>Played more holes?</b>${addOptions().map(o => `<button type="button" class="btn" data-act="segadd" data-course="${esc(o.course)}" data-plan="${o.plan}">+ ${esc(o.label)}</button>`).join("")}</div>
+    ${multi ? `<ol class="ex-segs">${all.map((s, si) => { const tees = teesFor(s.course); return `<li><b>${si + 1}. ${esc(segLabel(si))}</b>${si > 0 && tees.length > 1 ? `<select data-act="segtees" data-seg="${si}" aria-label="Tees">${tees.map(t => `<option ${t === s.tees ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>` : `<span class="muted">${esc(s.tees)}</span>`}<span class="segctl"><button type="button" data-act="segmove" data-seg="${si}" data-dir="-1" ${si === 0 ? "disabled" : ""} aria-label="Played earlier">▲</button><button type="button" data-act="segmove" data-seg="${si}" data-dir="1" ${si === all.length - 1 ? "disabled" : ""} aria-label="Played later">▼</button>${si > 0 ? `<button type="button" data-act="segdel" data-seg="${si}" aria-label="Remove ${esc(segLabel(si))}">×</button>` : ""}</span></li>`; }).join("")}</ol>` : ""}`;
+  const changes = all.flatMap((_, si) => Object.entries(g0?.cond && si === 0 ? g0.cond : g0?.segCond?.[si - 1] || {}).map(([h, c]) => ({ si, h: Number(h), c })));
+  const parts = partsList();
+  if (!exSel || !parts.some(p => p.holes.some(h => `${p.si}:${h}` === exSel))) exSel = parts[0] ? `${parts[0].si}:${parts[0].holes[0]}` : "";
+  const [ssi, sh] = exSel.split(":").map(Number), sm = g0 ? segMeta(ssi, g0, sh) : { par: 4 }, sc = g0 ? condMap(g0, ssi)[sh] : null;
+  const cond = `<details class="ex" data-ex="cond" ${exOpen.cond ? "open" : ""}><summary>Holes played differently today${changes.length ? ` <span class="badge">${changes.length}</span>` : ""} <span class="muted">temporary tees, repairs</span></summary>
+    ${changes.length ? `<ul class="ex-list">${changes.map(x => `<li><b>${multi ? `${x.si + 1}. ${esc(segLabel(x.si))} ` : ""}hole ${x.h}</b> par ${x.c.par}${x.c.yards ? `, ${x.c.yards} yds` : ""} · ${esc(x.c.note || "")} <button type="button" class="btn" data-act="exclear" data-seg="${x.si}" data-hole="${x.h}">Back to normal</button></li>`).join("")}</ul>` : ""}
+    <div class="ex-form"><label>Hole<select id="ex-hole">${parts.map(p => `<optgroup label="${esc(partName(p))}">${p.holes.map(h => `<option value="${p.si}:${h}" ${`${p.si}:${h}` === exSel ? "selected" : ""}>Hole ${h} · par ${g0 ? segBase(p.si, g0, h).par : ""}</option>`).join("")}</optgroup>`).join("")}</select></label>
+      <label>Par<input id="ex-par" type="number" min="3" max="6" value="${sm.par}"></label>
+      <label>Yards<input id="ex-yds" type="number" min="1" max="1000" value="${sm.yards ?? ""}"></label>
+      <label class="grow">Reason<input id="ex-note" maxlength="300" value="${esc(sc?.note || "Under repair")}"></label>
+      <button type="button" class="btn primary" data-act="exapply">Apply to everyone</button></div></details>`;
+  const withNotes = outing.golfers.filter(x => x.notes?.trim()).length;
+  const notes = `<details class="ex" data-ex="notes" ${exOpen.notes ? "open" : ""}><summary>Notes${withNotes ? ` <span class="badge">${withNotes}</span>` : ""}</summary>
+    ${outing.golfers.map((x, i) => `<label class="field">${esc(x.name)}<textarea data-note="${i}" rows="2" maxlength="2000">${esc(x.notes || "")}</textarea></label>`).join("")}</details>`;
+  return `<section class="card extras">${more}${cond}${notes}</section>`;
+}
+
 document.addEventListener("paste", event => {
   if (mode !== "E" || event.target.id !== "kgrid") return;
   const g = outing.golfers[cursor.golfer]; if (!g) return;
@@ -533,54 +701,12 @@ document.addEventListener("keydown", event => {
   event.preventDefault(); kRender();
 });
 
-function modeF() {
-  const gi = Math.min(cursor.golfer, outing.golfers.length - 1), g = outing.golfers[gi];
-  const tees = teesFor(outing.course);
-  const holes = planHoles(g);
-  const side = (hs, label) => {
-    if (!hs.length) return "";
-    const par = hs.reduce((t, h) => t + holeMeta(g, h).par, 0), yds = hs.reduce((t, h) => t + (holeMeta(g, h).yards || 0), 0);
-    const scored = hs.filter(h => g.scores[h]?.s), total = scored.reduce((t, h) => t + g.scores[h].s, 0), spar = scored.reduce((t, h) => t + holeMeta(g, h).par, 0);
-    return `<section class="classic-nine"><div class="nine-head"><b>${label}</b><span class="muted">Par ${par} · ${yds.toLocaleString()} yd</span></div>
-      <table class="classic"><thead><tr><th>Hole</th><th>Par</th><th>Yds</th><th>Score</th>${g.track ? "<th>FIR</th><th>GIR</th><th>SGIR</th>" : ""}${g.mixed ? "<th>Tees</th>" : ""}</tr></thead><tbody>
-      ${hs.map(h => { const m = holeMeta(g, h), e = g.scores[h] || {}; return `<tr class="${g.cond?.[h] ? "cond" : ""}"><td><b>${h}</b></td><td>${m.par}</td><td class="muted">${m.yards ?? "--"}</td>
-        <td><input class="classic-score ${cls(e.s, m.par)}" data-cg="${gi}" data-hole="${h}" data-col="0" value="${e.s ?? ""}" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Hole ${h} score"></td>
-        ${g.track ? `<td><input type="checkbox" data-cg="${gi}" data-hole="${h}" data-col="1" data-stat="f" ${e.f ? "checked" : ""} ${m.par === 3 ? "disabled" : ""} aria-label="Hole ${h} fairway"></td><td><input type="checkbox" data-cg="${gi}" data-hole="${h}" data-col="2" data-stat="g" ${e.g === "gir" || e.g === "sgir" ? "checked" : ""} aria-label="Hole ${h} green in regulation" title="Putting for birdie"></td><td><input type="checkbox" data-cg="${gi}" data-hole="${h}" data-col="3" data-stat="sg" ${e.g === "sgir" ? "checked" : ""} aria-label="Hole ${h} super green" title="Putting for eagle"></td>` : ""}
-        ${g.mixed ? `<td><select data-cg="${gi}" data-hole-tees="${h}" aria-label="Hole ${h} tees">${tees.map(t => `<option ${t === holeTees(g, h) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></td>` : ""}</tr>`; }).join("")}
-      </tbody></table><div class="nine-total"><b>${label.startsWith("OUT") ? "OUT" : "IN"} ${scored.length ? total : "--"}</b> <span class="muted">${scored.length ? toPar(total - spar) : "--"} · ${scored.length} of ${hs.length} holes</span></div></section>`;
-  };
-  const t = totals(g);
-  return `<div class="card classic-head">
-      <label class="field">Golfer<select data-act="pickgolfer">${outing.golfers.map((x, i) => `<option value="${i}" ${i === gi ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
-      <div class="classic-total"><b>${t.n ? t.s : "--"}</b> <span>${t.n ? toPar(t.s - t.p) : "E"}</span><small class="muted">${t.n} holes recorded / ${holes.length}</small></div>
-      <label class="check"><input type="checkbox" data-classic="track" ${g.track ? "checked" : ""}> Track FIR / GIR</label>
-      <label class="check"><input type="checkbox" data-classic="mixed" ${g.mixed ? "checked" : ""}> Mixed tees</label>
-    </div>
-    <p class="muted keys">Type a score and it jumps to the next hole. <b>Enter</b> / <b>↓</b> next hole · <b>↑</b> previous · <b>←</b> <b>→</b> across score, FIR, GIR, SGIR · <b>Space</b> ticks a box · <b>Backspace</b> on an empty box goes back.</p>
-    <div class="classic-wrap">${side(holes.filter(h => h <= 9), "OUT / Front nine")}${side(holes.filter(h => h >= 10), "IN / Back nine")}</div>
-    <details class="card"><summary>Temporary tees / played par and yardage</summary>
-      <p class="muted">For a hole played differently today (repairs, forward tee). Leave the normal layout alone.</p>
-      <div class="cond-grid">${holes.map(h => { const b = baseMeta(g, h), c = g.cond?.[h] || {}; return `<div class="cond-row"><b>${h}</b><label>Par<input type="number" min="3" max="6" data-cond="par" data-cg="${gi}" data-hole="${h}" value="${c.par ?? b.par}"></label><label>Yards<input type="number" min="1" max="1000" data-cond="yards" data-cg="${gi}" data-hole="${h}" value="${c.yards === undefined ? b.yards ?? "" : c.yards ?? ""}"></label><label class="grow">Reason<input maxlength="300" data-cond="note" data-cg="${gi}" data-hole="${h}" value="${esc(c.note || "")}"></label></div>`; }).join("")}</div>
-    </details>
-    <label class="field card">Notes for ${esc(g.name)}<textarea data-classic="notes" rows="2" maxlength="2000">${esc(g.notes || "")}</textarea></label>
-    ${g.savedAt ? `<div class="notice">Saved. <button type="button" class="btn" data-act="another">Add another golfer to this outing</button></div>` : ""}`;
-}
-function classicInputs() { return [...document.querySelectorAll("#mode [data-col]")]; }
-function classicMove(from, rowStep, colStep) {
-  const all = classicInputs(); const hole = Number(from.dataset.hole), col = Number(from.dataset.col);
-  const holes = [...new Set(all.map(i => Number(i.dataset.hole)))];
-  let target;
-  if (rowStep) { const h = holes[holes.indexOf(hole) + rowStep]; target = all.find(i => Number(i.dataset.hole) === h && Number(i.dataset.col) === col && !i.disabled) || all.find(i => Number(i.dataset.hole) === h && i.dataset.col === "0"); }
-  else { const row = all.filter(i => Number(i.dataset.hole) === hole && !i.disabled); target = row[row.indexOf(from) + colStep]; }
-  if (target) { target.focus(); target.select?.(); }
-  return target;
-}
 function renderMode() {
   document.querySelectorAll(".mode-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.mode === mode)));
   document.body.classList.toggle("wide", mode === "E");
   const blocker = needSetup();
   kNeed = 0;
-  $("#mode").innerHTML = blocker || { A: modeA, B: modeB, C: modeC, D: modeD, E: modeE, F: modeF }[mode]();
+  $("#mode").innerHTML = blocker || ({ K: modeK, C: modeC, E: modeE, F: modeF }[mode] || modeE)() + extrasHtml();
   // Size the page to the card: wide enough for 27 holes, no wider than needed for 18.
   // Before golfers are added there's no card yet; size for the course's holes anyway so the page doesn't jump.
   if (mode === "E" && !kNeed) {
@@ -613,7 +739,7 @@ function renderDup() {
 }
 function renderSummary() {
   renderDup();
-  const lab = g => { if (!outing.segs?.length) return totals(g).label; let s = 0, p = 0, n = 0; segs().forEach((_, si) => { const sc = segScores(g, si); for (const h of segHoles(si, g)) if (sc[h]?.s) { s += sc[h].s; p += segMeta(si, g, h).par; n++; } }); return n ? `${s} (${toPar(s - p)}) thru ${n}` : "no scores yet"; };
+  const lab = g => golferTotals(g).label;
   $("#summary").innerHTML = outing.golfers.map(g => `<span><b>${esc(g.name)}</b> ${esc(lab(g))}${g.savedAt ? " ✓" : ""}</span>`).join("") || `<span class="muted">Drafts save on this device automatically.</span>`;
 }
 
@@ -634,24 +760,40 @@ document.addEventListener("click", async event => {
   }
   if (act === "mark") { toggleMark(g, hole, el.dataset.m); renderMode(); }
   if (act === "clear") { delete g.scores[hole]; saveDraft(); renderMode(); }
-  if (act === "cell") { cursor.golfer = gi; cursor.hole = hole; renderMode(); }
+  if (act === "cell") { cursor.golfer = gi; cursor.seg = Number(el.dataset.seg) || 0; cursor.hole = hole; renderMode(); }
   if (act === "kcell") { cursor.seg = Number(el.dataset.seg) || 0; cursor.golfer = gi; cursor.hole = hole; kRender(); }
   if (act === "segadd") addSeg(el.dataset.course, el.dataset.plan);
   if (act === "kpar") { const si = Number(el.dataset.seg); kedit = kedit?.si === si && kedit.hole === hole ? null : { si, hole }; renderMode(); $("#ke-par")?.focus(); }
   if (act === "kecancel") { kedit = null; kRender(); }
   if (act === "keclear" && kedit) { for (const x of outing.golfers) { delete condMap(x, kedit.si)[kedit.hole]; x.savedAt = null; } kedit = null; saveDraft(); kRender(); }
   if (act === "keapply" && kedit) {
-    const par = Number($("#ke-par").value), yv = $("#ke-yds").value.trim(), yards = yv ? Number(yv) : null, note = $("#ke-note").value.trim();
-    if (!(par >= 3 && par <= 6)) { toast("Par must be 3 to 6."); return; }
-    for (const x of outing.golfers) {
-      if (!segHoles(kedit.si, x).includes(kedit.hole)) continue;
-      const b = segBase(kedit.si, x, kedit.hole), m = condMap(x, kedit.si);
-      if (par === b.par && (yards ?? null) === (b.yards ?? null)) delete m[kedit.hole];
-      else m[kedit.hole] = { par, yards, note: note || "Temporary change" };
-      x.savedAt = null;
-    }
-    kedit = null; saveDraft(); kRender();
+    const yv = $("#ke-yds").value.trim();
+    if (applyCond(kedit.si, kedit.hole, Number($("#ke-par").value), yv ? Number(yv) : null, $("#ke-note").value.trim())) { kedit = null; kRender(); }
   }
+  if (act === "exapply") {
+    const [si, h] = ($("#ex-hole")?.value || "").split(":").map(Number), yv = $("#ex-yds").value.trim();
+    if (applyCond(si, h, Number($("#ex-par").value), yv ? Number(yv) : null, $("#ex-note").value.trim())) { renderMode(); toast(`Hole ${h} changed for everyone.`); }
+  }
+  if (act === "exclear") { const si = Number(el.dataset.seg); for (const x of outing.golfers) { delete condMap(x, si)[hole]; x.savedAt = null; } saveDraft(); renderMode(); }
+  if (act === "kpgolfer") { cursor.golfer = gi; cursor.hole = null; kp.at = ""; renderMode(); }
+  if (act === "kphole") { cursor.seg = Number(el.dataset.seg) || 0; cursor.hole = hole; renderMode(); }
+  if (act === "kptog") {
+    const m = el.dataset.m, x = outing.golfers[cursor.golfer];
+    if (m === "f") kp.f = !kp.f; else { const v = m === "sg" ? "sgir" : "gir"; kp.g = kp.g === v ? null : v; }
+    const e = scoreAt(x, cursor.seg, cursor.hole); // already scored: change the marks right away
+    if (e?.s) { e.f = kp.f && segMeta(cursor.seg, x, cursor.hole).par !== 3; e.g = kp.g; x.track = true; x.savedAt = null; saveDraft(); }
+    renderMode();
+  }
+  if (act === "kpscore") {
+    const x = outing.golfers[cursor.golfer], si = cursor.seg, h = cursor.hole, par = segMeta(si, x, h).par;
+    if (!setScoreAt(x, si, h, Number(el.dataset.s))) return;
+    const e = scoreAt(x, si, h); e.f = kp.f && par !== 3; e.g = par === 3 && kp.g === "sgir" ? null : kp.g; if (e.f || e.g) x.track = true; saveDraft();
+    kp.at = ""; kpMove(1); renderMode();
+  }
+  if (act === "kpback") { kp.at = ""; kpMove(-1); renderMode(); }
+  if (act === "kpnext") { kp.at = ""; kpMove(1); renderMode(); }
+  if (act === "kpclear") { const x = outing.golfers[cursor.golfer]; delete segScores(x, cursor.seg)[cursor.hole]; x.savedAt = null; kp.at = ""; saveDraft(); renderMode(); }
+  if (act === "nextgolfer") { cursor.golfer = Math.min(cursor.golfer + 1, outing.golfers.length - 1); renderMode(); scrollTo({ top: $("#mode").offsetTop - 10, behavior: "smooth" }); }
   if (act === "segmove") swapSeg(Number(el.dataset.seg), Number(el.dataset.seg) + Number(el.dataset.dir));
   if (act === "segdel") removeSeg(Number(el.dataset.seg));
   if (act === "dupok") { for (const x of outing.golfers) if (dupMessages(x).length) x.dupOk = dupKey(x); saveDraft(); }
@@ -661,25 +803,11 @@ document.addEventListener("click", async event => {
   if (act === "parse") { const t = $("#quick-text").value; store.set("golfQuickText", t); scanRows = parseQuick(t); renderMode(); }
   if (act === "apply" && scanRows) { applyQuick(scanRows); scanRows = null; mode = "C"; store.set("golfEntryMode", mode); renderMode(); }
 });
-function keypad(k) {
-  const g = outing.golfers[cursor.golfer]; if (!g) return;
-  if (k === "f" || k === "g") { if (!g.track) { g.track = true; renderSetup(); } toggleMark(g, cursor.hole, k); renderMode(); return; }
-  if (k === "del") { delete g.scores[cursor.hole]; saveDraft(); renderMode(); return; }
-  if (!setScore(g, cursor.hole, Number(k))) return;
-  advanceCursor(); renderMode();
-}
-function advanceCursor() {
-  const holes = allHoles();
-  if (cursor.down) {
-    const i = holes.indexOf(cursor.hole);
-    if (i < holes.length - 1) cursor.hole = holes[i + 1]; else if (cursor.golfer < outing.golfers.length - 1) { cursor.golfer++; cursor.hole = holes[0]; }
-  } else if (cursor.golfer < outing.golfers.length - 1) cursor.golfer++;
-  else { cursor.golfer = 0; const i = holes.indexOf(cursor.hole); if (i < holes.length - 1) cursor.hole = holes[i + 1]; }
-}
 document.addEventListener("keydown", event => {
   if (mode !== "C" || event.target.closest("input, textarea, select")) return;
   if (/^[1-9]$/.test(event.key)) { keypad(event.key); event.preventDefault(); }
   else if (event.key === "f" || event.key === "g") { keypad(event.key); event.preventDefault(); }
+  else if (event.key === "s") { keypad("sg"); event.preventDefault(); }
   else if (event.key === "Backspace") { keypad("del"); event.preventDefault(); }
 });
 // Desk grid (E)
@@ -819,7 +947,9 @@ function getKey() {
 }
 function buildRounds() {
   const all = segs();
-  const order = all.length > 1 ? `${all.reduce((n, _, si) => n + segAllHoles(si).length, 0)} holes: ${all.map((_, si) => segLabel(si)).join(" → ")}` : "";
+  // Note the day's order only for parts somebody actually scored.
+  const played = all.map((_, si) => si).filter(si => outing.golfers.some(g => Object.values(segScores(g, si)).some(e => e?.s)));
+  const order = played.length > 1 ? `${played.reduce((n, si) => n + Math.max(...outing.golfers.map(g => segHoles(si, g).filter(h => segScores(g, si)[h]?.s).length)), 0)} holes: ${played.map(si => segLabel(si)).join(" → ")}` : "";
   return outing.golfers.flatMap(g => { const track = g.track && all.some((_, si) => Object.values(segScores(g, si)).some(e => e?.f || e?.g === "gir" || e?.g === "sgir")); return all.map((s, si) => {
     const sc = segScores(g, si);
     const holes = segHoles(si, g).filter(h => sc[h]?.s).map(h => {
@@ -886,47 +1016,38 @@ function fillLists() {
   catch { $("#status").textContent = "Couldn't reach the golf database. Check your connection."; }
 })();
 
-// ---------- F · Classic scorecard events ----------
-function rerenderFocus(gi, hole, col) {
+// ---------- Classic scorecard events ----------
+function rerenderFocus(gi, si, hole, col) {
   renderMode();
-  const el = document.querySelector(`#mode [data-cg="${gi}"][data-hole="${hole}"][data-col="${col}"]`);
+  const el = document.querySelector(`#mode [data-cg="${gi}"][data-seg="${si}"][data-hole="${hole}"][data-col="${col}"]`);
   if (el) { el.focus(); el.select?.(); }
 }
 $("#mode").addEventListener("input", event => {
-  const el = event.target; if (mode !== "F") return;
-  const g = outing.golfers[Number(el.dataset.cg)], hole = Number(el.dataset.hole);
-  if (el.classList.contains("classic-score")) {
-    const v = el.value.trim();
-    if (!v) { delete g.scores[hole]?.s; g.savedAt = null; saveDraft(); el.className = "classic-score r-blank"; renderSummary(); return; }
-    if (!/^[1-9]$/.test(v)) { el.value = ""; return; }
-    if (!setScore(g, hole, Number(v))) { el.value = ""; return; }
-    const holes = planHoles(g), next = holes[holes.indexOf(hole) + 1];
-    rerenderFocus(Number(el.dataset.cg), next ?? hole, 0);
-  }
-  if (el.dataset.classic === "notes") { g.notes = el.value; saveDraft(); }
-  if (el.dataset.cond) {
-    const base = baseMeta(g, hole); g.cond = g.cond || {}; const c = g.cond[hole] = g.cond[hole] || {};
-    if (el.dataset.cond === "par") c.par = Number(el.value) || base.par;
-    if (el.dataset.cond === "yards") c.yards = el.value ? Number(el.value) : null;
-    if (el.dataset.cond === "note") c.note = el.value;
-    if ((c.par ?? base.par) === base.par && (c.yards === undefined || c.yards === base.yards) && !c.note) delete g.cond[hole];
-    saveDraft();
-  }
+  const el = event.target;
+  if (el.dataset.note !== undefined) { const x = outing.golfers[Number(el.dataset.note)]; if (x) { x.notes = el.value; x.savedAt = null; saveDraft(); } return; }
+  if (mode !== "F" || !el.classList.contains("classic-score")) return;
+  const gi = Number(el.dataset.cg), g = outing.golfers[gi], si = Number(el.dataset.seg) || 0, hole = Number(el.dataset.hole);
+  const v = el.value.trim();
+  if (!v) { const e = segScores(g, si)[hole]; if (e) delete e.s; g.savedAt = null; saveDraft(); el.className = "classic-score r-blank"; renderSummary(); return; }
+  if (!/^[1-9]$/.test(v)) { el.value = ""; return; }
+  if (!setScoreAt(g, si, hole, Number(v))) { el.value = ""; return; }
+  const f = flatFor(g), i = f.findIndex(x => samePos(x, si, hole)), n = f[i + 1] || f[i];
+  rerenderFocus(gi, n.si, n.h, 0);
 });
 $("#mode").addEventListener("change", async event => {
-  const el = event.target; if (mode !== "F") return;
-  const gi = Number(el.dataset.cg), g = outing.golfers[gi ?? cursor.golfer], hole = Number(el.dataset.hole);
+  const el = event.target;
+  if (el.id === "ex-hole") { exSel = el.value; renderMode(); return; }
+  if (mode !== "F") return;
+  const gi = Number(el.dataset.cg), g = outing.golfers[Number.isNaN(gi) ? cursor.golfer : gi], si = Number(el.dataset.seg) || 0, hole = Number(el.dataset.hole);
   if (el.dataset.stat) {
-    const e = entry(g, hole);
+    const sc = segScores(g, si), e = sc[hole] || (sc[hole] = {});
     if (el.dataset.stat === "f") e.f = el.checked;
-    if (el.dataset.stat === "g") e.g = el.checked ? (e.g === "sgir" ? "sgir" : "gir") : "miss";
-    if (el.dataset.stat === "sg") e.g = el.checked ? "sgir" : "gir";
-    g.savedAt = null; saveDraft(); rerenderFocus(gi, hole, Number(el.dataset.col));
+    if (el.dataset.stat === "g") e.g = el.checked ? "gir" : null;   // Green and Super green are one or the other
+    if (el.dataset.stat === "sg") e.g = el.checked ? "sgir" : null;
+    g.track = true; g.savedAt = null; saveDraft(); rerenderFocus(gi, si, hole, Number(el.dataset.col));
   }
   if (el.dataset.holeTees) { g.holeTees = g.holeTees || {}; if (el.value === (g.tees || outing.tees)) delete g.holeTees[hole]; else g.holeTees[hole] = el.value; g.savedAt = null; saveDraft(); renderMode(); }
-  if (el.dataset.cond) renderMode();
   const golfer = outing.golfers[cursor.golfer];
-  if (el.dataset.classic === "track") { if (!el.checked && Object.values(golfer.scores).some(e => e.f || (e.g && e.g !== "miss")) && !await ask("Clear fairway and green marks for this golfer? Scores stay.")) { el.checked = true; return; } golfer.track = el.checked; if (!el.checked) for (const e of Object.values(golfer.scores)) { e.f = false; e.g = null; } saveDraft(); renderSetup(); renderMode(); }
   if (el.dataset.classic === "mixed") { golfer.mixed = el.checked; if (!el.checked) golfer.holeTees = {}; saveDraft(); renderMode(); }
 });
 $("#mode").addEventListener("keydown", event => {
@@ -939,8 +1060,6 @@ $("#mode").addEventListener("keydown", event => {
   else if (event.key === "Backspace" && isText && !el.value) { event.preventDefault(); const prev = classicMove(el, -1, 0); if (prev) prev.select(); }
 });
 $("#mode").addEventListener("focusin", event => { if (mode === "F" && event.target.classList?.contains("classic-score")) event.target.select(); });
-document.addEventListener("click", event => {
-  if (!event.target.closest('[data-act="another"]')) return;
-  outing.setupOpen = true; saveDraft(); renderSetup(); $("#golfer-input").focus();
-  toast("Add the next golfer, then pick them in the Golfer box.");
-});
+// keep the option panels open across redraws
+document.addEventListener("toggle", event => { const k = event.target?.dataset?.ex; if (k) exOpen[k] = event.target.open; }, true);
+document.addEventListener("click", event => { const sum = event.target.closest?.("details[data-ex] > summary"); if (sum) exOpen[sum.parentElement.dataset.ex] = !sum.parentElement.open; }, true);
