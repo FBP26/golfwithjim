@@ -9,7 +9,7 @@ body.tour main { max-width: min(1500px, 100%); padding: 16px 20px 40px; }
 .tour-map { position: absolute; transform-origin: 50% 50%; background: #0b120e; }
 .tour-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
 .tour-title { font-weight: 800; font-size: 18px; text-align: center; }
-.tour-credit { font-size: 11.5px; margin: 8px 2px 0; }
+.tour-attr { position: absolute; right: 4px; bottom: 3px; z-index: 500; font-size: 9px; color: rgba(255,255,255,.55); pointer-events: none; }
 .tour-side { display: flex; flex-direction: column; gap: 14px; }
 .tour-side h2 { margin: 0 0 6px; font-size: 22px; }
 .tour-side h3 { margin: 0 0 10px; font-size: 17px; }
