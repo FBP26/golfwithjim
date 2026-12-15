@@ -9,7 +9,7 @@ IDS = {"Birdwood": 30168, "Birkdale": 8750, "Brickshire": 24333, "Brookwoods": 2
   "Magnolia Green": 13806, "Mattaponi Springs": 8642, "Meadowbrook": 8673, "Mill Quarter": 8717, "Nags Head": 62, "Old Trail": 8575, "Olde Point": 14961,
   "Pendleton": 8571, "Potomac Shores": 23706, "Providence": 8590, "Queenfield": 8677, "Red Wing Lake": 8602, "Richmond Country Club": 8710,
   "Royal New Kent": 8666, "Somerset Farms": 23741, "Spring Creek": 8739, "Stonehenge": 24300, "Stonehouse": 8687, "Sycamore Creek": 8613,
-  "The Homestead (Cascades)": 8814, "Vineyard White Lake": 395, "Viniterra": 8597, "Virginia Beach National": 8756,
+  "Homestead (Cascades)": 8814, "Vineyard White Lake": 395, "Viniterra": 8597, "Virginia Beach National": 8756,
   "Williamsburg National Jamestown": 8668, "Willow Oaks": 17696}
 ratings = collections.defaultdict(list)
 for line in open(ncr).read().splitlines()[1:]:
