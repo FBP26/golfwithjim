@@ -318,7 +318,7 @@ function segAllHoles(si) { const set = new Set(); for (const g of outing.golfers
 function segBase(si, g, h) { return si === 0 ? baseMeta(g, h) : (segLayout(si, g).find(x => x.hole === h) || { hole: h, par: 4 }); }
 function condMap(g, si) { if (!g) return {}; if (si === 0) return g.cond || (g.cond = {}); g.segCond = g.segCond || []; return g.segCond[si - 1] || (g.segCond[si - 1] = {}); }
 function segMeta(si, g, h) { if (si === 0) return holeMeta(g, h); const b = segBase(si, g, h), c = g?.segCond?.[si - 1]?.[h]; return c ? { ...b, par: c.par ?? b.par, yards: c.yards === undefined ? b.yards : c.yards } : b; }
-let kedit = null;
+let kedit = null, kNeed = 0;
 function segScores(g, si) { if (si === 0) return g.scores; g.segScores = g.segScores || []; return g.segScores[si - 1] || (g.segScores[si - 1] = {}); }
 function segInfo(g, si) { g.segInfo = g.segInfo || []; return g.segInfo[si - 1] || (g.segInfo[si - 1] = { id: uuid(), revision: null }); }
 function complexOf(course) { return data?.courseInfo?.get(course)?.complex || ""; }
@@ -414,7 +414,7 @@ function modeE() {
   }
   const adds = addOptions();
   return `${ed}<div class="gridwrap kgrid" id="kgrid" tabindex="0" aria-label="Scorecard. Type scores here.">
-    <table class="kcard" style="min-width:${150 + 64 + parts.reduce((n, p) => n + p.holes.length * 58 + (showSub ? 64 : 0), 0)}px"><colgroup><col class="cname">${parts.map(p => p.holes.map(() => "<col>").join("") + (showSub ? '<col class="csub">' : "")).join("")}<col class="csub"></colgroup>
+    <table class="kcard" style="min-width:${kNeed = 150 + 64 + parts.reduce((n, p) => n + p.holes.length * 56 + (showSub ? 64 : 0), 0)}px"><colgroup><col class="cname">${parts.map(p => p.holes.map(() => "<col>").join("") + (showSub ? '<col class="csub">' : "")).join("")}<col class="csub"></colgroup>
     <thead>${multi ? `<tr class="segrow"><th></th>${segHead}<th></th></tr>` : ""}<tr><th></th>${holeHead}<th class="sub">Tot</th></tr></thead>
     <tbody><tr class="parrow"><td class="name">Par</td>${parRow}<td class="par sub">${parTot}</td></tr>${rows}</tbody></table></div>
     <div class="addnine"><span>Played more holes?</span>${adds.map(o => `<button type="button" class="btn" data-act="segadd" data-course="${esc(o.course)}" data-plan="${o.plan}">+ ${esc(o.label)}</button>`).join("")}</div>`;
@@ -516,7 +516,10 @@ function renderMode() {
   document.querySelectorAll(".mode-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.mode === mode)));
   document.body.classList.toggle("wide", mode === "E");
   const blocker = needSetup();
+  kNeed = 0;
   $("#mode").innerHTML = blocker || { A: modeA, B: modeB, C: modeC, D: modeD, E: modeE, F: modeF }[mode]();
+  // Size the page to the card: wide enough for 27 holes, no wider than needed for 18.
+  $("main").style.maxWidth = mode === "E" && kNeed ? `min(calc(100vw - 16px), ${Math.max(1100, kNeed + 34)}px)` : "";
   renderSummary();
 }
 function dupKey(g) { return `${outing.date}|${outing.course}|${g.name}`; }

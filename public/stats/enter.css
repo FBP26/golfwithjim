@@ -172,4 +172,4 @@ input[type=date]::-webkit-date-and-time-value { text-align: left; }
 .chips.pick button[aria-pressed="true"] { background: var(--brand2); border-color: var(--brand2); color: #fff; }
 .mode-tabs .tablink { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--brand2); color: var(--brand2); font-weight: 600; text-decoration: none; white-space: nowrap; }
 
-body.wide main { max-width: min(1800px, 96vw); }
+body.wide main { max-width: min(1800px, calc(100vw - 16px)); }
