@@ -228,6 +228,10 @@ try { for (const [o, n] of [["The Homestead (Cascades)", "Homestead (Cascades)"]
 function myTraces(c) { try { return JSON.parse(localStorage.getItem(TKEY(c)) || "{}"); } catch { return {}; } }
 function saveTraces(c, t) { try { if (Object.keys(t).length) localStorage.setItem(TKEY(c), JSON.stringify(t)); else localStorage.removeItem(TKEY(c)); } catch {} }
 function withTraces(g, course) {
+  // A drawing that is now published for everyone no longer needs to live on this device.
+  if (g) { const t0 = myTraces(course); let changed = false;
+    for (const n of Object.keys(t0)) { const pub = g.holes.find(h => h.n === Number(n)); if (pub && JSON.stringify(pub.line) === JSON.stringify(t0[n])) { delete t0[n]; changed = true; } }
+    if (changed) saveTraces(course, t0); }
   const t = myTraces(course), ns = Object.keys(t).map(Number);
   if (!ns.length) return g;
   const base = g ? g.holes.filter(h => !t[h.n]) : [];
