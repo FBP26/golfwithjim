@@ -96,11 +96,55 @@ function nearPlayer(raw) {
 }
 function golferHint() {
   const el = $("#golfer-hint"), v = $("#golfer-input").value.trim(); if (!el) return;
-  if (!v || !data) { el.textContent = ""; el.className = "golfer-hint"; return; }
+  renderSuggest(false);
+  // While the list shows matches, let the list do the talking.
+  if (!v || !data || suggestState.items.length) { el.textContent = ""; el.className = "golfer-hint"; return; }
   const known = data.players.find(p => p.toLowerCase() === v.toLowerCase());
   const near = known ? null : nearPlayer(v);
   el.className = `golfer-hint ${known ? "ok" : "new"}`;
   el.innerHTML = known ? `✓ ${esc(known)} · existing player` : `New player: “${esc(v)}” isn’t in your history${near ? `. Did you mean <button type="button" data-near="${esc(near)}">${esc(near)}</button>?` : "."}`;
+}
+// ---------- golfer autocomplete list ----------
+const suggestState = { items: [], active: -1, open: false };
+function playerUsage() {
+  const counts = new Map();
+  for (const r of data?.rounds || []) counts.set(r.player, (counts.get(r.player) || 0) + 1);
+  return counts;
+}
+function renderSuggest(showAll) {
+  const ul = $("#golfer-suggest"), input = $("#golfer-input"); if (!ul) return;
+  const v = input.value.trim().toLowerCase();
+  const usage = playerUsage();
+  const byUse = (a, b) => (usage.get(b) || 0) - (usage.get(a) || 0) || a.localeCompare(b);
+  let items = [];
+  if (data && (v || showAll)) {
+    const players = [...data.players];
+    if (!v) items = players.sort((a, b) => a.localeCompare(b));
+    else {
+      const starts = players.filter(p => p.toLowerCase().startsWith(v)).sort(byUse);
+      const word = players.filter(p => !starts.includes(p) && p.toLowerCase().split(/[\s()]+/).some(w => w.startsWith(v))).sort(byUse);
+      const inside = v.length > 1 ? players.filter(p => !starts.includes(p) && !word.includes(p) && p.toLowerCase().includes(v)).sort(byUse) : [];
+      items = [...starts, ...word, ...inside];
+      if (items.length === 1 && items[0].toLowerCase() === v) items = [];
+    }
+  }
+  suggestState.items = items; suggestState.active = items.length && v ? 0 : -1; suggestState.open = items.length > 0;
+  const added = (p) => outing.golfers.some(g => g.name.toLowerCase() === p.toLowerCase());
+  const mark = (p) => { const i = v ? p.toLowerCase().indexOf(v) : -1; return i < 0 ? esc(p) : `${esc(p.slice(0, i))}<b>${esc(p.slice(i, i + v.length))}</b>${esc(p.slice(i + v.length))}`; };
+  ul.innerHTML = items.map((p, i) => `<li role="option" id="sg-${i}" data-name="${esc(p)}" class="${i === suggestState.active ? "on" : ""} ${added(p) ? "added" : ""}"><span>${mark(p)}</span><span class="meta">${added(p) ? "added" : `${usage.get(p) || 0} round${usage.get(p) === 1 ? "" : "s"}`}</span></li>`).join("");
+  ul.hidden = !suggestState.open;
+  input.setAttribute("aria-expanded", String(suggestState.open));
+}
+function closeSuggest() { suggestState.open = false; suggestState.items = []; const ul = $("#golfer-suggest"); if (ul) ul.hidden = true; $("#golfer-input")?.setAttribute("aria-expanded", "false"); }
+function moveSuggest(step) {
+  if (!suggestState.open) { renderSuggest(true); return; }
+  const n = suggestState.items.length; if (!n) return;
+  suggestState.active = (suggestState.active + step + n) % n;
+  document.querySelectorAll("#golfer-suggest li").forEach((li, i) => li.classList.toggle("on", i === suggestState.active));
+  $(`#sg-${suggestState.active}`)?.scrollIntoView({ block: "nearest" });
+}
+function pickSuggest(name) {
+  addGolfers(name); $("#golfer-input").value = ""; closeSuggest(); golferHint(); $("#golfer-input").focus();
 }
 function addGolfers(text) {
   const names = text.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
@@ -698,10 +742,26 @@ $("#course").addEventListener("change", e => {
   saveDraft(); renderSetup(); renderMode();
 });
 $("#tees").addEventListener("change", e => { outing.tees = e.target.value; saveDraft(); renderSetup(); renderMode(); });
-$("#golfer-input").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addGolfers(e.target.value); e.target.value = ""; golferHint(); } });
+$("#golfer-input").addEventListener("keydown", e => {
+  if (e.key === "ArrowDown") { e.preventDefault(); moveSuggest(1); return; }
+  if (e.key === "ArrowUp") { e.preventDefault(); moveSuggest(-1); return; }
+  if (e.key === "Escape") { closeSuggest(); return; }
+  if (e.key === "Enter") {
+    e.preventDefault();
+    const pick = suggestState.open && suggestState.active >= 0 ? suggestState.items[suggestState.active] : null;
+    if (pick) { pickSuggest(pick); return; }
+    addGolfers(e.target.value); e.target.value = ""; closeSuggest(); golferHint();
+  }
+});
+$("#golfer-input").addEventListener("focus", () => { if ($("#golfer-input").value.trim()) renderSuggest(false); });
+$("#golfer-input").addEventListener("blur", () => setTimeout(closeSuggest, 150));
+$("#golfer-toggle")?.addEventListener("mousedown", e => e.preventDefault());
+$("#golfer-toggle")?.addEventListener("click", () => { if (suggestState.open) closeSuggest(); else renderSuggest(true); $("#golfer-input").focus(); });
+$("#golfer-suggest")?.addEventListener("mousedown", e => e.preventDefault());
+$("#golfer-suggest")?.addEventListener("click", e => { const li = e.target.closest("li[data-name]"); if (li) pickSuggest(li.dataset.name); });
 $("#golfer-input").addEventListener("input", golferHint);
 $("#golfer-hint")?.addEventListener("click", e => { const b = e.target.closest("[data-near]"); if (b) { $("#golfer-input").value = b.dataset.near; golferHint(); $("#golfer-input").focus(); } });
-$("#add-golfer").addEventListener("click", () => { addGolfers($("#golfer-input").value); $("#golfer-input").value = ""; golferHint(); });
+$("#add-golfer").addEventListener("click", () => { addGolfers($("#golfer-input").value); $("#golfer-input").value = ""; closeSuggest(); golferHint(); });
 $("#golfer-picks").addEventListener("click", e => {
   const b = e.target.closest("[data-pick]"); if (!b) return;
   const name = b.dataset.pick, i = outing.golfers.findIndex(g => g.name.toLowerCase() === name.toLowerCase());

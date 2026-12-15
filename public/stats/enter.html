@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#15392a">
 <link rel="icon" href="../golf-icon.svg">
 <link rel="stylesheet" href="golf.css?v=20261122e">
-<link rel="stylesheet" href="enter.css?v=20261214l">
+<link rel="stylesheet" href="enter.css?v=20261214n">
 </head>
 <body>
 <header class="top">
@@ -31,7 +31,7 @@
     <span class="field-lab">Golfers</span>
     <div class="chips pick" id="golfer-picks" role="group" aria-label="Golfers"></div>
     <div class="golfer-add">
-      <label class="field grow"><span class="sr">Add a golfer</span><input id="golfer-input" list="player-list" autocomplete="off" placeholder="Someone else? Type a name"></label>
+      <div class="grow suggest-wrap"><label class="field"><span class="sr">Add a golfer</span><input id="golfer-input" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="golfer-suggest" aria-expanded="false" placeholder="Someone else? Type a name"></label><button type="button" class="suggest-toggle" id="golfer-toggle" aria-label="Show all golfers" tabindex="-1">▾</button><ul id="golfer-suggest" class="suggest" role="listbox" hidden></ul></div>
       <button class="btn" id="add-golfer" type="button">Add</button>
     </div>
     <div id="golfer-hint" class="golfer-hint" aria-live="polite"></div>
@@ -65,6 +65,6 @@
     <div class="row"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok">Save passcode</button></div>
   </form>
 </dialog>
-<script type="module" src="enter.js?v=20261214m"></script>
+<script type="module" src="enter.js?v=20261214n"></script>
 </body>
 </html>
