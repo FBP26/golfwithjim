@@ -133,6 +133,7 @@ function resultBar(c, n) {
 }
 
 // ---------- page ----------
+function baseTee(course) { const t = [...(D.layouts.get(course)?.keys() || [])]; return t.includes("White") ? "White" : t[0] || ""; }
 function layoutFor(course, tees) {
   const card = D.layouts.get(course)?.get(tees) || [];
   return isNine(card) ? card.slice(0, 9) : card;
@@ -144,9 +145,10 @@ const holeNo = (course, n) => nineCourse(course) && n > 9 ? n - 9 : n;
 function render() {
   if (trace) { renderTrace(); return; }
   const course = state.course, info = D.courseInfo.get(course), teesAll = [...(D.layouts.get(course)?.keys() || [])];
-  if (!teesAll.includes(state.tees)) state.tees = teesAll.includes("White") ? "White" : teesAll[0] || "";
-  $("#t-tees").innerHTML = teesAll.map(t => `<option ${t === state.tees ? "selected" : ""}>${esc(t)}</option>`).join("");
-  const card = layoutFor(course, state.tees);
+  if (state.tees && !teesAll.includes(state.tees)) state.tees = "";
+  $("#t-tees").innerHTML = `<option value="" ${state.tees ? "" : "selected"}>All tees</option>` + teesAll.map(t => `<option ${t === state.tees ? "selected" : ""}>${esc(t)}</option>`).join("");
+  const all = !state.tees, showTees = all ? teesAll : [state.tees];
+  const card = layoutFor(course, state.tees || baseTee(course));
   const nums = card.map(h => h.hole);
   if (state.hole && !nums.includes(state.hole)) state.hole = 0;
   $("#t-holes").innerHTML = `<button type="button" data-h="0" aria-selected="${state.hole === 0}">Overview</button>` + nums.map(n => `<button type="button" data-h="${n}" aria-selected="${state.hole === n}">${n}</button>`).join("");
@@ -160,28 +162,29 @@ function render() {
   writeHash();
   if (!state.hole) {
     const par = card.reduce((s, h) => s + h.par, 0), yds = card.reduce((s, h) => s + (h.yards || 0), 0);
-    const rt = (D.ratings || []).find(r => r.course === course && r.tees === state.tees && r.gender === "M");
+    const rts = showTees.map(t => [t, (D.ratings || []).find(r => r.course === course && r.tees === t && r.gender === "M"), layoutFor(course, t).reduce((s, h) => s + (h.yards || 0), 0)]);
     const played = D.rounds.filter(r => r.course === course);
     const days = new Set(played.map(r => r.date)), last = played.reduce((m, r) => r.date > m ? r.date : m, "");
     const hard = [...rank].slice(0, 3).map(([n]) => n), easy = [...rank].slice(-3).reverse().map(([n]) => n);
     $("#t-title").textContent = `${course} · overview`;
     $("#t-side").innerHTML = `<section class="card"><h2>${esc(course)}</h2>
-      <p class="big">Par ${par}${yds ? ` · ${yds.toLocaleString()} yds` : ""}${rt ? ` · ${rt.rating} / ${rt.slope}` : ""}</p>
-      <p class="muted">${esc(state.tees)} tees · ${days.size} days played${last ? ` · last ${fmtDate(last)}` : ""}</p>
+      <p class="big">Par ${par}${!all && yds ? ` · ${yds.toLocaleString()} yds` : ""}${!all && rts[0][1] ? ` · ${rts[0][1].rating} / ${rts[0][1].slope}` : ""}</p>
+      ${all ? `<p class="muted">${rts.map(([t, r, y]) => `<b>${esc(t)}</b> ${y ? y.toLocaleString() + " yds" : ""}${r ? ` · ${r.rating} / ${r.slope}` : ""}`).join("<br>")}</p>` : ""}
+      <p class="muted">${all ? "All tees" : esc(state.tees) + " tees"} · ${days.size} days played${last ? ` · last ${fmtDate(last)}` : ""}</p>
       ${geo ? `<p>Tap a hole number to walk the course. Each hole is turned so you're looking from the tee toward the green, with yellow dots at 100, 150, 200 and 250 yards to the green.</p>` : `<p class="notice warn">No hole outlines for this course yet, so there's no walkthrough map. The hole stats below still work.</p>`}
       ${Object.keys(myTraces(course)).length ? `<p class="notice">You've drawn ${Object.keys(myTraces(course)).length} hole(s) here, saved on this device. <button type="button" class="btn primary" data-act="tsend">Send to Claude</button> copies them so I can add them for everyone.</p>` : ""}
       ${rank.size ? `<p><b>Hardest for ${esc(state.player || "the group")}:</b> ${hard.map(n => `<a href="#" data-go="${n}">#${n}</a>`).join(", ")}<br><b>Easiest:</b> ${easy.map(n => `<a href="#" data-go="${n}">#${n}</a>`).join(", ")}</p>` : ""}
-      <table class="data mini"><thead><tr><th>Hole</th><th class="n">Par</th><th class="n">Yds</th><th class="n">Hcp</th><th class="n">Avg</th><th class="n">Rank</th></tr></thead><tbody>${card.map(h => { const s = holeStats(course, h.hole); return `<tr class="clickable" data-go="${h.hole}"><td>${h.hole}</td><td class="n">${h.par}</td><td class="n">${h.yards ?? ""}</td><td class="n">${h.handicap ?? ""}</td><td class="n">${s.avg == null ? "–" : s.avg.toFixed(2)}</td><td class="n">${rank.get(h.hole) ?? ""}</td></tr>`; }).join("")}</tbody></table></section>`;
+      <table class="data mini"><thead><tr><th>Hole</th><th class="n">Par</th>${showTees.map(t => `<th class="n">${all ? esc(t) : "Yds"}</th>`).join("")}<th class="n">Hcp</th><th class="n">Avg</th><th class="n">Rank</th></tr></thead><tbody>${card.map(h => { const s = holeStats(course, h.hole); return `<tr class="clickable" data-go="${h.hole}"><td>${h.hole}</td><td class="n">${h.par}</td>${showTees.map(t => `<td class="n">${layoutFor(course, t).find(x => x.hole === h.hole)?.yards ?? ""}</td>`).join("")}<td class="n">${h.handicap ?? ""}</td><td class="n">${s.avg == null ? "–" : s.avg.toFixed(2)}</td><td class="n">${rank.get(h.hole) ?? ""}</td></tr>`; }).join("")}</tbody></table></section>`;
     return;
   }
   const h = card.find(x => x.hole === state.hole) || {}, s = holeStats(course, state.hole);
   const allTees = teesAll.map(t => [t, layoutFor(course, t).find(x => x.hole === state.hole)?.yards]).filter(([, y]) => y);
   const birdies = s.hs.filter(x => x.diff < 0).sort((a, b) => b.round.date.localeCompare(a.round.date));
   const measured = Number($("#t-view").dataset.measured) || null;
-  $("#t-title").textContent = `Hole ${state.hole} · Par ${h.par}${h.yards ? ` · ${h.yards} yds` : ""}`;
+  $("#t-title").textContent = `Hole ${state.hole} · Par ${h.par}${all ? "" : h.yards ? ` · ${h.yards} yds` : ""}`;
   $("#t-side").innerHTML = `<section class="card">
       <div class="holehead"><span class="hnum">${state.hole}</span><div><b>Par ${h.par}</b>${h.handicap ? ` · Hcp ${h.handicap}` : ""}${rank.get(state.hole) ? ` · <span title="By how far over par ${esc(state.player || "the group")} plays it">${ordinal(rank.get(state.hole))} hardest here</span>` : ""}<div class="muted">${allTees.map(([t, y]) => `<span class="${t === state.tees ? "on" : ""}">${esc(t)} ${y}</span>`).join(" · ")}</div></div></div>
-      ${!gh ? `<p class="notice warn">No map of this hole yet. Know where it goes? <button type="button" class="btn primary" data-act="tdraw">Draw this hole</button></p>` : gh.mine ? `<p class="muted small">You drew this hole (saved on this device). <button type="button" class="btn" data-act="tdraw">Redraw</button> <button type="button" class="btn" data-act="tdel">Delete</button></p>` : `<p class="muted small">${measured && h.yards && Math.abs(measured - h.yards) / h.yards > 0.15 ? `The line on the map measures about ${measured} yds; the card says ${h.yards} from the ${esc(state.tees)} tees. ` : ""}Tee or green in the wrong spot? <button type="button" class="btn" data-act="tdraw">Adjust the line</button></p>`}
+      ${!gh ? `<p class="notice warn">No map of this hole yet. Know where it goes? <button type="button" class="btn primary" data-act="tdraw">Draw this hole</button></p>` : gh.mine ? `<p class="muted small">You drew this hole (saved on this device). <button type="button" class="btn" data-act="tdraw">Redraw</button> <button type="button" class="btn" data-act="tdel">Delete</button></p>` : `<p class="muted small">${measured && h.yards && Math.abs(measured - h.yards) / h.yards > 0.15 ? `The line on the map measures about ${measured} yds; the card says ${h.yards} from the ${esc(state.tees || baseTee(course))} tees. ` : ""}Tee or green in the wrong spot? <button type="button" class="btn" data-act="tdraw">Adjust the line</button></p>`}
     </section>
     <section class="card"><h3>How ${esc(state.player || "the group")} plays it</h3>
       ${s.hs.length ? `<div class="kp3"><div><b>${s.avg.toFixed(2)}</b><span>avg score</span></div><div><b>${s.over >= 0 ? "+" : ""}${s.over.toFixed(2)}</b><span>vs par</span></div><div><b>${s.hs.length}</b><span>times played</span></div></div>
@@ -261,7 +264,7 @@ function renderTrace() {
     m.on("dragend", () => renderTrace());
   });
   if (pts.length > 1) L.marker(pts.at(-1), { icon: label("⛳", "tflag", 0), interactive: false }).addTo(layer);
-  const card = layoutFor(state.course, state.tees).find(x => x.hole === state.hole) || {};
+  const card = layoutFor(state.course, state.tees || baseTee(state.course)).find(x => x.hole === state.hole) || {};
   const yd = pts.length > 1 ? Math.round(pathLen(pts) * YD) : 0;
   const step = trace.edit ? "Drag the <b>tee</b> (dark dot), any <b>bend</b> or the <b>green</b> (red dot) to where they really are. Tapping the map adds a new green point at the end." : !pts.length ? "Tap the <b>tee</b>." : pts.length === 1 ? "Tap any <b>bend</b> in the fairway (doglegs), then the <b>middle of the green</b>." : "Tap more bends if needed, or press <b>Save</b> if the last tap is the green.";
   $("#t-title").textContent = `Drawing hole ${state.hole}`;
@@ -275,7 +278,7 @@ function traceEnd() { trace = null; setMovable(false); }
 function writeHash() { const p = new URLSearchParams({ c: state.course, h: state.hole }); if (state.player) p.set("p", state.player); if (state.tees) p.set("t", state.tees); history.replaceState(null, "", `#${p}`); }
 function readHash() { const p = new URLSearchParams(location.hash.slice(1)); return { c: p.get("c"), h: Number(p.get("h")) || 0, p: p.get("p") || "", t: p.get("t") || "" }; }
 function go(step) {
-  if (trace) return; const nums = layoutFor(state.course, state.tees).map(h => h.hole); const i = state.hole ? nums.indexOf(state.hole) : -1; const n = nums[i + step]; if (step < 0 && i === 0) { state.hole = 0; render(); } else if (n) { state.hole = n; render(); } }
+  if (trace) return; const nums = layoutFor(state.course, state.tees || baseTee(state.course)).map(h => h.hole); const i = state.hole ? nums.indexOf(state.hole) : -1; const n = nums[i + step]; if (step < 0 && i === 0) { state.hole = 0; render(); } else if (n) { state.hole = n; render(); } }
 
 $("#t-course").addEventListener("change", e => { state.hole = 0; pickCourse(e.target.value); });
 $("#t-tees").addEventListener("change", e => { state.tees = e.target.value; render(); });
