@@ -578,7 +578,10 @@ function dupMessages(g) {
     const info = si === 0 ? g : segInfo(g, si);
     if (info.revision || !s.course) return [];
     const scores = Object.fromEntries(Object.entries(segScores(g, si)).map(([h, e]) => [h, e?.s]));
-    return findDuplicates(data, { player: g.name, course: s.course, date: outing.date, scores, id: info.id }).map(d =>
+    if (!Object.values(scores).some(Boolean)) return []; // nothing entered on this part yet
+    // Rounds saved from this same card (other parts of the day) are not duplicates.
+    const own = new Set([g.id, ...(g.segInfo || []).map(x => x?.id)].filter(Boolean));
+    return findDuplicates(data, { player: g.name, course: s.course, date: outing.date, scores, id: info.id }).filter(d => !own.has(d.round.id)).map(d =>
       d.why === "date" ? `${g.name} already has a round saved at ${s.course} on ${fmtDate(outing.date)} (${d.round.score}).`
         : `${g.name}'s first ${d.n} holes on ${shortName(s.course)} match the round saved on ${fmtDate(d.round.date)} (${d.round.score}).`);
   });
