@@ -204,3 +204,12 @@ body.wide main { max-width: min(1800px, calc(100vw - 16px)); }
 .cd-missing { color: #b26b00; font-weight: 700; }
 .cd-ok { color: #0a7a45; font-weight: 600; }
 .cd-src { font-size: 13px; }
+
+/* rounds already saved on the chosen date */
+.date-saved { margin: 12px 0 4px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line2); font-size: 15px; max-width: 900px; }
+.date-saved.hit { background: #fff1c2; border-color: #e0a800; color: #3d2a00; }
+.date-saved h4 { margin: 0 0 6px; font-size: 15px; }
+.date-saved .dsc { margin: 4px 0; }
+.date-saved .dsc b { margin-right: 6px; }
+.date-saved .dsc.other { opacity: .7; }
+.date-saved .dsp { display: inline-block; margin: 2px 10px 2px 0; white-space: nowrap; }

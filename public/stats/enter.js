@@ -85,6 +85,27 @@ function renderSetup() {
       <label title="Track fairways and greens for this golfer"><input data-act="gtrack" type="checkbox" ${g.track ? "checked" : ""}>F/G</label>
       <button class="x" data-act="gremove" type="button" aria-label="Remove ${esc(g.name)}">×</button>
     </span>`).join("") || `<span class="muted">Add at least one golfer.</span>`;
+  renderDateSaved();
+}
+// Show what's already saved for the chosen date, so a card isn't entered twice.
+function renderDateSaved() {
+  const el = $("#date-saved"); if (!el) return;
+  if (!data || !outing.date) { el.hidden = true; return; }
+  const own = new Set(outing.golfers.flatMap(g => [g.id, ...(g.segInfo || []).map(x => x?.id)]).filter(Boolean));
+  const ours = new Set(segs().map(s => s.course).filter(Boolean));
+  const saved = data.rounds.filter(r => r.date === outing.date && !own.has(r.id));
+  if (!saved.length) { el.hidden = true; el.innerHTML = ""; return; }
+  const byCourse = new Map();
+  for (const r of saved) { if (!byCourse.has(r.course)) byCourse.set(r.course, new Map()); const m = byCourse.get(r.course); if (!m.has(r.player)) m.set(r.player, []); m.get(r.player).push(r); }
+  const hit = [...byCourse.keys()].some(c => ours.has(c));
+  const courses = [...byCourse.keys()].sort((a, b) => (ours.has(b) - ours.has(a)) || a.localeCompare(b));
+  const line = c => {
+    const players = [...byCourse.get(c).entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    return `<div class="dsc ${hit && !ours.has(c) ? "other" : ""}"><b>${esc(c)}</b>${players.map(([p, rs]) => `<span class="dsp">${esc(p)} ${rs.sort((a, b) => a.roundNumber - b.roundNumber).map(r => `${r.score}${r.count < 18 ? ` (${r.count} holes)` : ""}`).join(" + ")}</span>`).join("")}</div>`;
+  };
+  el.className = `date-saved ${hit ? "hit" : ""}`;
+  el.innerHTML = `<h4>${hit ? `⚠ Already saved at ${esc([...ours].filter(c => byCourse.has(c)).join(", "))} on ${fmtDate(outing.date)}` : `Already saved on ${fmtDate(outing.date)}`}</h4>${courses.map(line).join("")}`;
+  el.hidden = false;
 }
 function nearPlayer(raw) {
   const q = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -739,7 +760,7 @@ document.addEventListener("click", event => {
 $("#mode").addEventListener("change", event => { if (event.target.dataset.act === "segtees") { outing.segs[Number(event.target.dataset.seg) - 1].tees = event.target.value; saveDraft(); kRender(); return; } if (event.target.dataset.act === "pickgolfer") { cursor.golfer = Number(event.target.value); cursor.hole = null; renderMode(); } });
 document.querySelector(".mode-tabs").addEventListener("click", event => { const b = event.target.closest("[data-mode]"); if (!b) return; mode = b.dataset.mode; store.set("golfEntryMode", mode); renderMode(); });
 
-$("#date").addEventListener("change", e => { outing.date = e.target.value; saveDraft(); });
+$("#date").addEventListener("change", e => { outing.date = e.target.value; saveDraft(); renderDateSaved(); renderDup(); });
 $("#course").addEventListener("change", e => {
   const value = e.target.value.trim();
   const match = data?.courses.find(c => c.name.toLowerCase() === value.toLowerCase());
