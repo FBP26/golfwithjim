@@ -84,7 +84,8 @@ cf.addEventListener("submit", async event => {
   event.preventDefault();
   const statusEl = $("#course-status");
   const { holes, pars, hcps, yards, errs, warns } = cfCheck();
-  if (errs.length) { statusEl.textContent = "Fix the red items first."; cfRender(); return; }
+  if (!pars.length) { statusEl.textContent = "Type the pars first (9 for a 9-hole course, 18 for 18)."; cf.elements.pars.focus(); return; }
+  if (errs.length) { statusEl.textContent = errs.length === 1 ? errs[0] : `Fix these first: ${errs.join(" ")}`; cfRender(); return; }
   if (warns.length && !confirm(warns.join("\n\n") + "\n\nSave anyway?")) return;
   const rows = holes.map((hole, i) => ({ hole, par: pars[i], length: yards[i] || null, handicap: hcps[i] || null }));
   const key = await getKey(); if (!key) return;
