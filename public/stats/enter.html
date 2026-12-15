@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#15392a">
 <link rel="icon" href="../golf-icon.svg">
 <link rel="stylesheet" href="golf.css?v=20261122e">
-<link rel="stylesheet" href="enter.css?v=20261215b">
+<link rel="stylesheet" href="enter.css?v=20261215c">
 </head>
 <body>
 <header class="top">
@@ -21,10 +21,13 @@
   </section>
   <section class="card setup" id="setup" aria-labelledby="setup-title">
     <h2 id="setup-title" class="sr">Round details</h2>
+    <div class="setup-top">
     <div class="setup-grid">
       <label class="field">Date<input id="date" type="date"></label>
       <label class="field">Course<select id="course"></select></label>
       <label class="field">Tees<select id="tees"></select></label>
+    </div>
+    <button class="btn" id="new-outing" type="button">New round: other course or day</button>
     </div>
     <div id="date-saved" class="date-saved" aria-live="polite" hidden></div>
     <datalist id="course-list"></datalist>
@@ -37,7 +40,7 @@
     </div>
     <div id="golfer-hint" class="golfer-hint" aria-live="polite"></div>
     <div id="golfers" class="golfer-list" aria-live="polite"></div>
-    <div class="row setup-actions"><button class="btn primary" id="done-setup" type="button">Done — start entering</button><button class="btn" id="new-outing" type="button">New round: other course or day</button></div>
+    <div class="row setup-actions"><button class="btn primary" id="done-setup" type="button">Done — start entering</button></div>
   </section>
 
   <div class="tabs mode-tabs" role="tablist" aria-label="How to enter">

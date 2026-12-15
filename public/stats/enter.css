@@ -213,3 +213,9 @@ body.wide main { max-width: min(1800px, calc(100vw - 16px)); }
 .date-saved .dsc b { margin-right: 6px; }
 .date-saved .dsc.other { opacity: .7; }
 .date-saved .dsp { display: inline-block; margin: 2px 10px 2px 0; white-space: nowrap; }
+
+/* New round button sits at the top right, beside the date/course/tees row */
+.setup-top { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.setup-top .setup-grid { flex: 1 1 600px; }
+.setup-top #new-outing { margin-left: auto; min-height: 44px; white-space: nowrap; }
+@media (max-width: 560px) { .setup-top #new-outing { margin-left: 0; width: 100%; } }
