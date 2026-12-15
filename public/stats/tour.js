@@ -187,7 +187,7 @@ const ordinal = n => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 
 async function loadGeo(course) {
   if (!index.has(course)) return null;
   if (cache.has(course)) return cache.get(course);
-  try { const g = await (await fetch(`holes/${slug(course)}.json?v=2`)).json(); cache.set(course, g); return g; } catch { return null; }
+  try { const g = await (await fetch(`holes/${slug(course)}.json?v=3`)).json(); cache.set(course, g); return g; } catch { return null; }
 }
 async function pickCourse(course) { state.course = course; trace = null; geo = withTraces(await loadGeo(course), course); render(); }
 
@@ -258,7 +258,7 @@ addEventListener("resize", () => { clearTimeout(window.__rt); window.__rt = setT
 
 (async function start() {
   setupMap();
-  try { index = new Set(await (await fetch("holes/index.json?v=2")).json()); } catch {}
+  try { index = new Set(await (await fetch("holes/index.json?v=3")).json()); } catch {}
   const c = cachedData(); if (c) D = expand(c);
   try { D = await loadData(); } catch { if (!D) { $("#t-side").innerHTML = `<p class="notice warn">Couldn't load the golf data.</p>`; return; } }
   const plays = new Map(); for (const r of D.rounds) plays.set(r.course, (plays.get(r.course) || 0) + 1);
