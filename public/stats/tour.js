@@ -114,7 +114,7 @@ function drawOverview(g, info) {
 // ---------- our stats for a hole ----------
 function holeStats(course, n) {
   const rounds = D.rounds.filter(r => r.course === course && (!state.player || r.player === state.player));
-  const hs = rounds.flatMap(r => r.holes.filter(h => h.hole === n && !h.condition));
+  const hs = rounds.flatMap(r => r.holes.filter(h => holeNo(course, h.hole) === n && !h.condition));
   const c = Object.fromEntries(RESULTS.map(k => [k, 0])); for (const h of hs) c[resultName(h.diff)]++;
   const fir = hs.filter(h => h.fir != null && h.par > 3), gir = hs.filter(h => h.green != null);
   return { hs, c, avg: hs.length ? hs.reduce((s, h) => s + h.score, 0) / hs.length : null, over: hs.length ? hs.reduce((s, h) => s + h.diff, 0) / hs.length : null,
@@ -122,7 +122,7 @@ function holeStats(course, n) {
 }
 function difficulty(course) {
   const rounds = D.rounds.filter(r => r.course === course && (!state.player || r.player === state.player));
-  const by = new Map(); for (const r of rounds) for (const h of r.holes) if (!h.condition) { const x = by.get(h.hole) || [0, 0]; x[0] += h.diff; x[1]++; by.set(h.hole, x); }
+  const by = new Map(); for (const r of rounds) for (const h of r.holes) if (!h.condition) { const k = holeNo(course, h.hole), x = by.get(k) || [0, 0]; x[0] += h.diff; x[1]++; by.set(k, x); }
   return [...by].filter(([, x]) => x[1]).map(([n, x]) => [n, x[0] / x[1]]).sort((a, b) => b[1] - a[1]).map(([n], i) => [n, i + 1]);
 }
 const pct = v => v == null ? "–" : `${Math.round(100 * v)}%`;
@@ -133,7 +133,14 @@ function resultBar(c, n) {
 }
 
 // ---------- page ----------
-function layoutFor(course, tees) { return D.layouts.get(course)?.get(tees) || []; }
+function layoutFor(course, tees) {
+  const card = D.layouts.get(course)?.get(tees) || [];
+  return isNine(card) ? card.slice(0, 9) : card;
+}
+// A nine-hole course kept as 18 holes (10-18 repeat 1-9, for playing it twice): walk it as 9 holes.
+const isNine = card => card.length === 18 && card.slice(9).every((h, i) => h.par === card[i].par && h.yards === card[i].yards);
+const nineCourse = course => [...(D.layouts.get(course)?.values() || [])].some(isNine);
+const holeNo = (course, n) => nineCourse(course) && n > 9 ? n - 9 : n;
 function render() {
   if (trace) { renderTrace(); return; }
   const course = state.course, info = D.courseInfo.get(course), teesAll = [...(D.layouts.get(course)?.keys() || [])];
@@ -174,7 +181,7 @@ function render() {
   $("#t-title").textContent = `Hole ${state.hole} · Par ${h.par}${h.yards ? ` · ${h.yards} yds` : ""}`;
   $("#t-side").innerHTML = `<section class="card">
       <div class="holehead"><span class="hnum">${state.hole}</span><div><b>Par ${h.par}</b>${h.handicap ? ` · Hcp ${h.handicap}` : ""}${rank.get(state.hole) ? ` · <span title="By how far over par ${esc(state.player || "the group")} plays it">${ordinal(rank.get(state.hole))} hardest here</span>` : ""}<div class="muted">${allTees.map(([t, y]) => `<span class="${t === state.tees ? "on" : ""}">${esc(t)} ${y}</span>`).join(" · ")}</div></div></div>
-      ${!gh ? `<p class="notice warn">No map of this hole yet. Know where it goes? <button type="button" class="btn primary" data-act="tdraw">Draw this hole</button></p>` : gh.mine ? `<p class="muted small">You drew this hole (saved on this device). <button type="button" class="btn" data-act="tdraw">Redraw</button> <button type="button" class="btn" data-act="tdel">Delete</button></p>` : measured && h.yards && Math.abs(measured - h.yards) / h.yards > 0.15 ? `<p class="muted small">The line on the map measures about ${measured} yds; the card says ${h.yards} from the ${esc(state.tees)} tees.</p>` : ""}
+      ${!gh ? `<p class="notice warn">No map of this hole yet. Know where it goes? <button type="button" class="btn primary" data-act="tdraw">Draw this hole</button></p>` : gh.mine ? `<p class="muted small">You drew this hole (saved on this device). <button type="button" class="btn" data-act="tdraw">Redraw</button> <button type="button" class="btn" data-act="tdel">Delete</button></p>` : `<p class="muted small">${measured && h.yards && Math.abs(measured - h.yards) / h.yards > 0.15 ? `The line on the map measures about ${measured} yds; the card says ${h.yards} from the ${esc(state.tees)} tees. ` : ""}Tee or green in the wrong spot? <button type="button" class="btn" data-act="tdraw">Adjust the line</button></p>`}
     </section>
     <section class="card"><h3>How ${esc(state.player || "the group")} plays it</h3>
       ${s.hs.length ? `<div class="kp3"><div><b>${s.avg.toFixed(2)}</b><span>avg score</span></div><div><b>${s.over >= 0 ? "+" : ""}${s.over.toFixed(2)}</b><span>vs par</span></div><div><b>${s.hs.length}</b><span>times played</span></div></div>
@@ -189,7 +196,11 @@ async function loadGeo(course) {
   if (cache.has(course)) return cache.get(course);
   try { const g = await (await fetch(`holes/${slug(course)}.json?v=3`)).json(); cache.set(course, g); return g; } catch { return null; }
 }
-async function pickCourse(course) { state.course = course; trace = null; geo = withTraces(await loadGeo(course), course); render(); }
+async function courseGeo(course) {
+  const g = withTraces(await loadGeo(course), course);
+  return g && nineCourse(course) ? { ...g, holes: g.holes.filter(h => h.n <= 9) } : g;
+}
+async function pickCourse(course) { state.course = course; trace = null; geo = await courseGeo(course); render(); }
 
 // ---------- drawing a hole yourself (for holes nobody has mapped yet) ----------
 // Drawings are kept on this device; "Send to Claude" copies them so they can be added for everyone.
@@ -207,9 +218,11 @@ function setMovable(on) { for (const k of ["dragging", "touchZoom", "scrollWheel
 function traceStart() {
   const info = D.courseInfo.get(state.course), prev = geo?.holes.find(h => h.n === state.hole - 1), any = geo?.holes[0];
   const at = prev ? prev.line.at(-1) : any ? any.line[0] : [Number(info?.Latitude) || 37.54, Number(info?.Longitude) || -77.44];
-  trace = { pts: [] };
+  const cur = geo?.holes.find(h => h.n === state.hole);
+  trace = { pts: cur ? cur.line.map(p => [...p]) : [], edit: !!cur };
   sizeMap(0); setMovable(true);
-  map.setView(at, prev || any ? 17.3 : 16.3, { animate: false });
+  if (cur) map.fitBounds(L.latLngBounds(cur.line).pad(0.35), { animate: false, maxZoom: 19 });
+  else map.setView(at, prev || any ? 17.3 : 16.3, { animate: false });
   renderTrace();
 }
 function renderTrace() {
@@ -217,17 +230,23 @@ function renderTrace() {
   for (const h of geo?.holes || []) if (h.n !== state.hole) { L.polyline(h.line, { color: "#ffffff", weight: 2, opacity: 0.5, interactive: false }).addTo(layer); L.marker(h.line[0], { icon: label(String(h.n), "tnum", 0), interactive: false }).addTo(layer); }
   const pts = trace.pts;
   if (pts.length > 1) L.polyline(pts, { color: "#ffcf3a", weight: 4, interactive: false }).addTo(layer);
-  pts.forEach((p, i) => L.circleMarker(p, { radius: i === 0 ? 8 : 6, color: "#fff", weight: 2, fillColor: i === 0 ? "#15392a" : "#ffcf3a", fillOpacity: 1, interactive: false }).addTo(layer));
+  const line = pts.length > 1 ? layer.getLayers().at(-1) : null;
+  pts.forEach((p, i) => {
+    const first = i === 0, last = i === pts.length - 1 && pts.length > 1;
+    const m = L.marker(p, { draggable: true, autoPan: true, icon: L.divIcon({ className: "tdot", html: `<span class="${first ? "tee" : last ? "grn" : "bend"}"></span>`, iconSize: [0, 0] }) }).addTo(layer);
+    m.on("drag", e => { const ll = e.target.getLatLng(); pts[i] = [ll.lat, ll.lng]; line?.setLatLngs(pts); });
+    m.on("dragend", () => renderTrace());
+  });
   if (pts.length > 1) L.marker(pts.at(-1), { icon: label("⛳", "tflag", 0), interactive: false }).addTo(layer);
   const card = layoutFor(state.course, state.tees).find(x => x.hole === state.hole) || {};
   const yd = pts.length > 1 ? Math.round(pathLen(pts) * YD) : 0;
-  const step = !pts.length ? "Tap the <b>tee</b>." : pts.length === 1 ? "Tap any <b>bend</b> in the fairway (doglegs), then the <b>middle of the green</b>." : "Tap more bends if needed, or press <b>Save</b> if the last tap is the green.";
+  const step = trace.edit ? "Drag the <b>tee</b> (dark dot), any <b>bend</b> or the <b>green</b> (red dot) to where they really are. Tapping the map adds a new green point at the end." : !pts.length ? "Tap the <b>tee</b>." : pts.length === 1 ? "Tap any <b>bend</b> in the fairway (doglegs), then the <b>middle of the green</b>." : "Tap more bends if needed, or press <b>Save</b> if the last tap is the green.";
   $("#t-title").textContent = `Drawing hole ${state.hole}`;
   $("#t-prev").disabled = $("#t-next").disabled = true;
   $("#t-side").innerHTML = `<section class="card"><h3>Draw hole ${state.hole} · Par ${card.par ?? "?"}${card.yards ? ` · ${card.yards} yds` : ""}</h3>
-    <p>${step}</p><p class="muted">Drag and pinch the map to find the hole. Other holes you've drawn are shown in white.</p>
+    <p>${step}</p><p class="muted">Drag and pinch the map to find the hole. Other holes are shown in white.</p>
     ${yd ? `<p><b>${yd} yds</b> on the map${card.yards ? ` (card says ${card.yards}${Math.abs(yd - card.yards) / card.yards > 0.15 ? ", check the tee and green" : ""})` : ""}</p>` : ""}
-    <div class="row"><button type="button" class="btn" data-act="tundo" ${pts.length ? "" : "disabled"}>Undo tap</button><button type="button" class="btn primary" data-act="tsave" ${pts.length > 1 ? "" : "disabled"}>Save</button><button type="button" class="btn" data-act="tcancel">Cancel</button></div></section>`;
+    <div class="row"><button type="button" class="btn" data-act="tundo" ${pts.length ? "" : "disabled"}>Undo tap</button><button type="button" class="btn primary" data-act="tsave" ${pts.length > 1 ? "" : "disabled"}>Save</button><button type="button" class="btn" data-act="tclear" ${pts.length ? "" : "disabled"}>Start over</button><button type="button" class="btn" data-act="tcancel">Cancel</button></div></section>`;
 }
 function traceEnd() { trace = null; setMovable(false); }
 function writeHash() { const p = new URLSearchParams({ c: state.course, h: state.hole }); if (state.player) p.set("p", state.player); if (state.tees) p.set("t", state.tees); history.replaceState(null, "", `#${p}`); }
@@ -243,9 +262,10 @@ $("#t-side").addEventListener("click", async e => {
   const a = e.target.closest("[data-act]")?.dataset.act;
   if (a === "tdraw") { traceStart(); return; }
   if (a === "tundo") { trace.pts.pop(); renderTrace(); return; }
+  if (a === "tclear") { trace.pts = []; trace.edit = false; renderTrace(); return; }
   if (a === "tcancel") { traceEnd(); render(); return; }
-  if (a === "tsave") { const t = myTraces(state.course); t[state.hole] = trace.pts.map(([la, lo]) => [+la.toFixed(6), +lo.toFixed(6)]); saveTraces(state.course, t); traceEnd(); geo = withTraces(await loadGeo(state.course), state.course); render(); return; }
-  if (a === "tdel") { const t = myTraces(state.course); delete t[state.hole]; saveTraces(state.course, t); geo = withTraces(await loadGeo(state.course), state.course); render(); return; }
+  if (a === "tsave") { const t = myTraces(state.course); t[state.hole] = trace.pts.map(([la, lo]) => [+la.toFixed(6), +lo.toFixed(6)]); saveTraces(state.course, t); traceEnd(); geo = await courseGeo(state.course); render(); return; }
+  if (a === "tdel") { const t = myTraces(state.course); delete t[state.hole]; saveTraces(state.course, t); geo = await courseGeo(state.course); render(); return; }
   if (a === "tsend") { const txt = `Hole drawings for ${state.course}:\n${JSON.stringify(myTraces(state.course))}`; try { await navigator.clipboard.writeText(txt); e.target.textContent = "Copied. Paste it to Claude"; } catch { prompt("Copy this and paste it to Claude:", txt); } return; }
 });
 $("#t-side").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) { e.preventDefault(); state.hole = Number(b.dataset.go); render(); scrollTo({ top: 0, behavior: "smooth" }); } });
