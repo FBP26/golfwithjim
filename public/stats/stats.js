@@ -132,7 +132,7 @@ const legend = keys => `<div class="legend">${keys.map(k => `<span><i style="bac
 // ---------- views ----------
 function overview() {
   const rounds = filteredRounds(), holes = holesOf(rounds), full = fullCards(rounds);
-  const best = full.reduce((b, r) => (!b || r.score < b.score ? r : b), null);
+  const best = full.reduce((b, r) => (!b || byBest(r, b) < 0 ? r : b), null);
   const acc = accuracy(holes);
   const byPar = [3, 4, 5].map(p => { const hs = holes.filter(h => h.par === p); return { label: `Par ${p}s`, v: avg(hs.map(h => h.score)), n: hs.length, over: avg(hs.map(h => h.diff)) }; });
   const counts = resultCounts(holes);
@@ -179,7 +179,7 @@ function mostBirdied(holes) {
 
 let roundSort = "date";
 function roundsView() {
-  const rounds = filteredRounds().slice().sort((a, b) => roundSort === "score" ? (b.full - a.full) || a.score - b.score : b.date.localeCompare(a.date) || a.score - b.score);
+  const rounds = filteredRounds().slice().sort((a, b) => roundSort === "score" ? (b.full - a.full) || byBest(a, b) : b.date.localeCompare(a.date) || a.score - b.score);
   const recent = fullCards(rounds).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 16).reverse();
   return `${card("Results by round", "The latest 16 full rounds for these filters, split by result. Hover for the card.", legend(RESULTS) + stackedBars(recent.map(r => ({ label: `${r.player} ${fmtDate(r.date)}`, short: r.date.slice(5), values: resultCounts(r.holes), tip: `${esc(r.course)} · ${r.score}` })), RESULTS, COLORS, { labels: LABEL }))}
     ${card("Scores by date", `${rounds.length} rounds. Click a row for the scorecard, fairways/greens and who played that day.`, `<div class="row seg" style="margin-bottom:8px"><button type="button" data-sort="date" aria-pressed="${roundSort === "date"}">Newest first</button><button type="button" data-sort="score" aria-pressed="${roundSort === "score"}">Lowest score</button></div>
@@ -196,12 +196,12 @@ document.addEventListener("click", e => {
 });
 
 function bestView() {
-  const full = fullCards(filteredRounds()).sort((a, b) => a.score - b.score || a.date.localeCompare(b.date)).slice(0, 100);
-  const nines = filteredRounds().filter(r => r.count === 9).sort((a, b) => a.score - b.score).slice(0, 25);
+  const full = fullCards(filteredRounds()).sort((a, b) => byBest(a, b) || a.date.localeCompare(b.date)).slice(0, 100);
+  const nines = filteredRounds().filter(r => r.count === 9).sort(byBest).slice(0, 25);
   const table = rs => `<div class="scroll"><table class="data"><thead><tr><th class="n">Score</th><th class="n">Par</th><th>Golfer</th><th>Date</th><th>Course</th><th>Tees</th><th>How</th></tr></thead><tbody>${rs.map(r => `<tr class="clickable" data-round="${rid(r)}" ${tipAttr(scorecard(r))}><td class="n"><b>${r.score}</b></td><td class="n">${r.par}</td><td>${esc(r.player)}</td><td class="d">${fmtDate(r.date)}</td><td>${esc(r.course)}</td><td>${esc(r.tees)}</td><td>${esc(summaryText(r))}</td></tr>`).join("")}</tbody></table></div>`;
-  const perPlayer = new Map(); for (const r of fullCards(filteredRounds())) { const b = perPlayer.get(r.player); if (!b || r.score < b.score) perPlayer.set(r.player, r); }
+  const perPlayer = new Map(); for (const r of fullCards(filteredRounds())) { const b = perPlayer.get(r.player); if (!b || byBest(r, b) < 0) perPlayer.set(r.player, r); }
   return `${card("Best 18-hole scores", "Lowest full rounds. Hover for the scorecard; click to open it.", table(full))}
-    <div class="two">${card("Personal bests", "Each golfer's lowest 18.", `<div class="scroll"><table class="data"><tbody>${[...perPlayer.values()].sort((a, b) => a.score - b.score).map(r => `<tr class="clickable" data-round="${rid(r)}"><td>${esc(r.player)}</td><td class="n"><b>${r.score}</b></td><td class="d">${fmtDate(r.date)}</td><td>${esc(r.course)}</td></tr>`).join("")}</tbody></table></div>`)}
+    <div class="two">${card("Personal bests", "Each golfer's lowest 18.", `<div class="scroll"><table class="data"><tbody>${[...perPlayer.values()].sort(byBest).map(r => `<tr class="clickable" data-round="${rid(r)}"><td>${esc(r.player)}</td><td class="n"><b>${r.score}</b></td><td class="d">${fmtDate(r.date)}</td><td>${esc(r.course)}</td></tr>`).join("")}</tbody></table></div>`)}
     ${card("Best 9-hole rounds", "Rounds of exactly 9 holes.", table(nines))}</div>`;
 }
 
@@ -319,7 +319,7 @@ function drawMap() {
     const info = D.courseInfo.get(course); const lat = Number(info?.Latitude), lon = Number(info?.Longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
     pts.push([lat, lon]);
-    const best = rs.filter(r => r.full).sort((a, b) => a.score - b.score)[0];
+    const best = rs.filter(r => r.full).sort(byBest)[0];
     const dates = [...new Set(rs.map(r => r.date))].sort().reverse();
     L.circleMarker([lat, lon], { radius: Math.min(18, 5 + Math.sqrt(rs.length) * 1.4), color: "#15392a", weight: 1, fillColor: "#2f62c9", fillOpacity: .7 })
       .bindPopup(`<b>${esc(course)}</b><br>${esc(info.City || "")}${info.State ? `, ${esc(info.State)}` : ""}<br>${rs.length} rounds on ${dates.length} days · tees ${esc([...new Set(rs.map(r => r.tees))].join(", "))}${best ? `<br>Best 18: ${best.score} (${esc(best.player)}, ${best.date})` : ""}<br><span style="font-size:11px">${dates.slice(0, 8).join(", ")}${dates.length > 8 ? "…" : ""}</span>`).addTo(map);
@@ -473,6 +473,8 @@ function hcpChart(rows, active, shown) {
 document.addEventListener("click", e => { const b = e.target.closest("[data-hcp]"); if (!b) return; const p = b.dataset.hcp, i = hcpPick.indexOf(p); if (i >= 0) hcpPick.splice(i, 1); else hcpPick.push(p); render(); });
 let hcpWho = "active";
 document.addEventListener("click", e => { const b = e.target.closest("[data-hcw]"); if (b) { hcpWho = b.dataset.hcw; render(); } });
+// Lower score wins; on a tie, the round on the higher-par course ranks better.
+const byBest = (a, b) => a.score - b.score || b.par - a.par;
 const adjusted = r => r.holes.reduce((s, h) => s + Math.min(h.score, h.par + 2), 0);
 
 // ---------- shell ----------
