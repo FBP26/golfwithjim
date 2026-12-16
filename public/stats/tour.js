@@ -318,7 +318,7 @@ addEventListener("resize", () => { clearTimeout(window.__rt); window.__rt = setT
   const plays = new Map(); for (const r of D.rounds) plays.set(r.course, (plays.get(r.course) || 0) + 1);
   const courses = [...D.layouts.keys()].sort((a, b) => a.localeCompare(b));
   const withMap = courses.filter(c => index.has(c)), without = courses.filter(c => !index.has(c));
-  $("#t-course").innerHTML = `<optgroup label="With hole maps">${withMap.map(c => `<option>${esc(c)}</option>`).join("")}</optgroup><optgroup label="Stats only (no hole map yet)">${without.map(c => `<option>${esc(c)}</option>`).join("")}</optgroup>`;
+  $("#t-course").innerHTML = [...withMap, ...without].toSorted((a, b) => a.localeCompare(b)).map(c => `<option>${esc(c)}</option>`).join("");
   const counts = new Map(); for (const r of D.rounds) counts.set(r.player, (counts.get(r.player) || 0) + 1);
   const people = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([p]) => p);
   const h = readHash();
