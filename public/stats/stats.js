@@ -394,7 +394,7 @@ function handicapsView() {
     const indexOf = list => {
       const d = list.slice(0, 20).map(diffOf).filter(v => v != null), n = d.length;
       const use = n >= 20 ? 8 : n >= 19 ? 7 : n >= 17 ? 6 : n >= 15 ? 5 : n >= 12 ? 4 : n >= 9 ? 3 : n >= 7 ? 2 : n >= 3 ? 1 : 0;
-      return { n, use, index: use ? avg(d.sort((x, y) => x - y).slice(0, use)) : null };
+      return { of: n, use, index: use ? avg(d.sort((x, y) => x - y).slice(0, use)) : null };
     };
     const now = indexOf(scored);
     const ago = new Date(Date.now() - 91 * 86400000).toISOString().slice(0, 10);
@@ -409,7 +409,7 @@ function handicapsView() {
   const seg = `<div class="seg" style="margin-bottom:12px">${[["active", `Played in the last year (${active.length})`], ["all", `Everyone (${rows.length})`]].map(([k, l]) => `<button type="button" data-hcw="${k}" aria-pressed="${hcpWho === k}">${l}</button>`).join("")}</div>`;
   const how = `<details class="hc-how"><summary>How it's calculated</summary><p>Each 18-hole score is turned into a differential using the course rating and slope for the tees played: (113 ÷ slope) × (adjusted score − rating). Scores are capped at double bogey per hole. Two 9-hole rounds are paired, in date order, into one 18-hole score. The index is the average of the best differentials from the most recent 20 scores: best 8 of 20, fewer when there are fewer scores, down to best 1 of 3. The trend compares today's index with what it was 3 months ago. "Avg vs par" is plain strokes over par across the last 20 full rounds. This is an estimate, not an official GHIN handicap.</p></details>`;
   return card("Handicaps", "Estimated handicap index from course rating and slope, the way the World Handicap System does it.",
-    `${seg}<div class="scroll"><table class="data hc"><thead><tr><th>Golfer</th><th class="n">Index</th><th class="n">3-mo trend</th><th class="n">Counts</th><th class="n">Avg vs par</th><th class="n">Rounds</th><th>Last played</th></tr></thead><tbody>${shown.map(r => `<tr><td>${esc(r.p)}</td><td class="n hc-idx">${r.index == null ? "–" : fmt(r.index)}</td><td class="n">${trend(r.trend)}</td><td class="n">${r.use ? `best ${r.use} of ${r.n}` : `<span class="muted">needs 3</span>`}</td><td class="n">${r.bench == null ? "–" : "+" + fmt(r.bench)}</td><td class="n">${r.n}${r.nineCount ? ` <span class="muted">· ${r.nineCount} nines</span>` : ""}</td><td>${fmtDate(r.last)}</td></tr>`).join("")}</tbody></table></div>${how}`);
+    `${seg}<div class="scroll"><table class="data hc"><thead><tr><th>Golfer</th><th class="n">Index</th><th class="n">3-mo trend</th><th class="n">Counts</th><th class="n">Avg vs par</th><th class="n">Rounds</th><th>Last played</th></tr></thead><tbody>${shown.map(r => `<tr><td>${esc(r.p)}</td><td class="n hc-idx">${r.index == null ? "–" : fmt(r.index)}</td><td class="n">${trend(r.trend)}</td><td class="n">${r.use ? `best ${r.use} of ${r.of}` : `<span class="muted">needs 3</span>`}</td><td class="n">${r.bench == null ? "–" : "+" + fmt(r.bench)}</td><td class="n">${r.n}${r.nineCount ? ` <span class="muted">· ${r.nineCount} nines</span>` : ""}</td><td>${fmtDate(r.last)}</td></tr>`).join("")}</tbody></table></div>${how}`);
 }
 let hcpWho = "active";
 document.addEventListener("click", e => { const b = e.target.closest("[data-hcw]"); if (b) { hcpWho = b.dataset.hcw; render(); } });
