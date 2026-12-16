@@ -4,7 +4,7 @@ db, ncr, out = sys.argv[1:4]
 IDS = {"Birdwood": 30168, "Birkdale": 8750, "Brickshire": 24333, "Brookwoods": 24321, "Castle Bay": 181, "Colonial Heritage": 8617, "Currituck Club": 249,
   "Devil's Knob": 17685, "Dogwood Trace": 8651, "Duck Woods Country Club": 431, "Fawn Lake": 8630, "Federal Club": 24329, "Ford's Colony Blue Heron": 8607,
   "Ford's Colony Marsh Hawk": 8784, "Golden Horseshoe Gold": 8589, "Golden Horseshoe Green": 8588, "Hanover": 8671, "Hell's Point": 8559,
-  "Hermitage (Manakin)": 8576, "Hermitage (Sabot)": 8686, "Heron Ridge": 8665, "Highlands (current)": 24328, "Hunting Hawk": 8663, "Independence": 8662,
+  "Hermitage (Manakin)": 8576, "Hermitage (Sabot)": 8686, "Heron Ridge": 8665, "Highlands": 24328, "Hunting Hawk": 8663, "Independence": 8662,
   "James River": 8621, "Kilmarlic": 11, "Kiln Creek": 24332, "Kiskiack": 8692, "Lake Chesdin": 8644, "Lakeside Park": 8796, "Lee's Hill": 8777,
   "Magnolia Green": 13806, "Mattaponi Springs": 8642, "Meadowbrook": 8673, "Mill Quarter": 8717, "Nags Head": 62, "Old Trail": 8575, "Olde Point": 14961,
   "Pendleton": 8571, "Potomac Shores": 23706, "Providence": 8590, "Queenfield": 8677, "Red Wing Lake": 8602, "Richmond Country Club": 8710,
