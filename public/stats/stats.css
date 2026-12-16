@@ -89,3 +89,5 @@ table.data.sortable thead th { cursor: pointer; user-select: none; }
 table.data.sortable thead th:hover { color: var(--ink); }
 table.data.sortable thead th[aria-sort="ascending"]::after { content: " ▲"; font-size: 10px; }
 table.data.sortable thead th[aria-sort="descending"]::after { content: " ▼"; font-size: 10px; }
+
+.noclip .scroll { max-height: none; }

@@ -218,7 +218,7 @@ function courseView() {
   const acc = accuracy(holes);
   const dates = cr.slice().sort((a, b) => b.date.localeCompare(a.date));
   return `${card(`${pick}`, `${cr.length} rounds · ${holes.length} holes · ${fmt(avg(holes.map(h => h.diff)), 2)} over par per hole · FIR ${pct(acc.fir, acc.firN)} · GIR ${pct(acc.gir, acc.girN)}${acc.sgir ? ` · ${acc.sgir} super greens` : ""}. Pick a course in the Course filter above.`,
-      heatTable(holeRows, RESULTS, (r, k) => r.c[k], { first: "Hole · par · yds", firstCells: r => `<b>${r.hole}</b> <span class="muted">par ${r.par}${r.yards ? ` · ${r.yards}` : ""}${r.hcp ? ` · hcp ${r.hcp}` : ""}</span>` }))}
+      `<div class="noclip">${heatTable(holeRows, RESULTS, (r, k) => r.c[k], { first: "Hole · par · yds", firstCells: r => `<b>${r.hole}</b> <span class="muted">par ${r.par}${r.yards ? ` · ${r.yards}` : ""}${r.hcp ? ` · hcp ${r.hcp}` : ""}</span>` })}</div>`)}
     <div class="two">
       ${card("Hole difficulty", "Average strokes over par on each hole, hardest first.", hbars(ranked.map(r => ({ label: `#${r.hole} (par ${r.par})`, v: Math.max(0, r.over), note: `+${fmt(r.over, 2)}`, color: r.over > 1.2 ? COLORS.double : r.over > .8 ? COLORS.bogey : "#7f9c8a" }))))}
       ${card("Who plays it best", "Lowest strokes over par per hole here (2+ rounds).", `<table class="data"><thead><tr><th>Golfer</th><th class="n">Rounds</th><th class="n">Over/hole</th><th class="n">Best 18</th></tr></thead><tbody>${who.map(w => `<tr><td>${esc(w.p)}</td><td class="n">${w.n}</td><td class="n">${fmt(w.over, 2)}</td><td class="n">${Number.isFinite(w.best) ? w.best : "–"}</td></tr>`).join("")}</tbody></table>`)}
