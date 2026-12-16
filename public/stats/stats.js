@@ -373,7 +373,13 @@ function handicapsView() {
   const rows = players.map(p => {
     const full = D.rounds.filter(r => r.player === p && r.full && !r.tees.includes("/")).sort((a, b) => b.date.localeCompare(a.date));
     const cat = D.ratingCategories?.[p] || "M";
-    const rate = r => ratings.get(`${r.course}|${r.holes[0].tees}|${cat}`);
+    // A 9-hole round on an 18-hole course uses that nine's own rating ("White F9" / "White B9"); never the 18-hole one.
+    const rate = r => {
+      const t = r.holes[0].tees, rt = ratings.get(`${r.course}|${t}|${cat}`);
+      if (r.count !== 9 || !rt || rt.par < 50) return rt;
+      const side = r.holes.every(h => h.hole <= 9) ? "F9" : r.holes.every(h => h.hole >= 10) ? "B9" : null;
+      return side ? ratings.get(`${r.course}|${t} ${side}|${cat}`) : undefined;
+    };
     // Two rated 9-hole rounds, in date order, combine into one 18-hole score: ratings add, slopes average.
     const nines = D.rounds.filter(r => r.player === p && r.count === 9 && !r.tees.includes("/") && rate(r)).sort((a, b) => a.date.localeCompare(b.date) || a.roundNumber - b.roundNumber);
     const combined = [];
