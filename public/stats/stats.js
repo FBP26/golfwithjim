@@ -301,7 +301,17 @@ function drawMap() {
   const el = $("#map"); if (!el || !window.L) return;
   if (map) { map.remove(); map = null; }
   map = L.map(el, { scrollWheelZoom: false });
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(map);
+  const street = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" });
+  const sat = L.layerGroup([
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 19, maxZoom: 19 }),
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 19, maxZoom: 19 })]);
+  let base = "map"; try { base = localStorage.getItem("statsMapBase") || "map"; } catch {}
+  (base === "sat" ? sat : street).addTo(map);
+  L.control.layers({ "Map": street, "Satellite": sat }, null, { position: "topright", collapsed: false }).addTo(map);
+  map.on("baselayerchange", e => { try { localStorage.setItem("statsMapBase", e.layer === sat ? "sat" : "map"); } catch {} });
+  // Right-click: no browser menu; a double right-click zooms out one level.
+  let lastRight = 0;
+  el.addEventListener("contextmenu", e => { e.preventDefault(); const now = Date.now(); if (now - lastRight < 450) { map.zoomOut(); lastRight = 0; } else lastRight = now; });
   const rounds = filteredRounds({ ignoreCourse: true });
   const byCourse = new Map(); for (const r of rounds) { if (!byCourse.has(r.course)) byCourse.set(r.course, []); byCourse.get(r.course).push(r); }
   const pts = [];
