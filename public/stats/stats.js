@@ -260,17 +260,35 @@ function yearsView() {
 }
 
 let partnerWindow = "all";
+const PARTNER_FILTERS = [["all", "Forever"], ["year", "This year"], ["last", "Last year"], ["12m", "Last 12 months"], ["fri", "On Fridays"], ["wkend", "Weekends"], ["wkday", "Weekdays"], ["major", "Majors"], ["trip", "Trips (100+ mi)"]];
+const majorDates = () => new Set((D.references?.majors || []).map(m => m.date).filter(Boolean));
+const milesFromRichmond = course => { const i = D.courseInfo?.get(course); const lat = Number(i?.Latitude), lon = Number(i?.Longitude); if (!lat || !lon) return 0;
+  const R = 3959, rad = Math.PI / 180, dLat = (lat - 37.541) * rad, dLon = (lon + 77.436) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(37.541 * rad) * Math.cos(lat * rad) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(a)); };
+function partnerTest(r) {
+  const y = new Date().getFullYear(), dow = new Date(`${r.date}T12:00`).getDay();
+  switch (partnerWindow) {
+    case "year": return r.date >= `${y}-01-01`;
+    case "last": return r.date >= `${y - 1}-01-01` && r.date < `${y}-01-01`;
+    case "12m": return r.date >= new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
+    case "fri": return dow === 5;
+    case "wkend": return dow === 0 || dow === 6;
+    case "wkday": return dow >= 1 && dow <= 5;
+    case "major": return majorDates().has(r.date);
+    case "trip": return milesFromRichmond(r.course) >= 100;
+    default: return true;
+  }
+}
 function golfersView() {
   const rounds = filteredRounds({ ignorePlayer: true });
   const players = [...new Set(rounds.map(r => r.player))].map(p => { const rs = rounds.filter(r => r.player === p); const hs = holesOf(rs); return { p, hs: hs.length, rounds: rs.length, miles: hs.reduce((s, h) => s + (h.yards || 0), 0) / 1760, first: rs.reduce((m, r) => r.date < m ? r.date : m, "9999"), last: rs.reduce((m, r) => r.date > m ? r.date : m, ""), acc: accuracy(hs), birdies: hs.filter(h => h.diff < 0).length }; }).sort((a, b) => b.hs - a.hs);
   const me = state.player || "Jim";
-  const cutoff = partnerWindow === "year" ? `${new Date().getFullYear()}-01-01` : partnerWindow === "12m" ? new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10) : "";
-  const mine = D.rounds.filter(r => r.player === me && (!cutoff || r.date >= cutoff) && (partnerWindow !== "fri" || new Date(`${r.date}T12:00`).getDay() === 5));
+  const mine = D.rounds.filter(r => r.player === me && partnerTest(r));
   // Count each day out together once (a day of three nines, or two rounds, is still one day).
   const together = new Map(); for (const r of mine) for (const x of partnersOf(r)) { if (!together.has(x.player)) together.set(x.player, new Set()); together.get(x.player).add(outingKey(r)); }
   const partners = new Map([...together].map(([p, days]) => [p, days.size]));
   return `${card("Miles played", "Every golfer: holes, rounds and miles walked (or ridden), and first and last round.", `<div class="scroll"><table class="data"><thead><tr><th>Golfer</th><th class="n">Holes</th><th class="n">Rounds</th><th class="n">Miles</th><th>First golfed</th><th>Last golfed</th><th class="n">Birdies+</th><th class="n">FIR</th><th class="n">GIR</th></tr></thead><tbody>${players.map(x => `<tr><td>${esc(x.p)}</td><td class="n">${x.hs.toLocaleString()}</td><td class="n">${x.rounds}</td><td class="n">${fmt(x.miles, 1)}</td><td class="d">${fmtDate(x.first)}</td><td class="d">${fmtDate(x.last)}</td><td class="n">${x.birdies}</td><td class="n">${pct(x.acc.fir, x.acc.firN)}</td><td class="n">${pct(x.acc.gir, x.acc.girN)}</td></tr>`).join("")}</tbody></table></div>`)}
-    ${card(`Who ${esc(me)} plays with most`, "Days out together (same day, same course; a day of extra nines counts once). Pick a golfer in the filter above to see theirs.", `<div class="seg" style="margin-bottom:10px">${[["all", "Forever"], ["year", "This year"], ["12m", "Last 12 months"], ["fri", "On Fridays"]].map(([k, l]) => `<button type="button" data-pw="${k}" aria-pressed="${partnerWindow === k}">${l}</button>`).join("")}</div>${hbars([...partners].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([p, n]) => ({ label: p, v: n })))}`)}`;
+    ${card(`Who ${esc(me)} plays with most`, "Days out together (same day, same course; a day of extra nines counts once). Pick a golfer in the filter above to see theirs.", `<div class="seg" style="margin-bottom:10px">${PARTNER_FILTERS.filter(([k]) => k !== "major" || majorDates().size).map(([k, l]) => `<button type="button" data-pw="${k}" aria-pressed="${partnerWindow === k}">${l}</button>`).join("")}</div>${hbars([...partners].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([p, n]) => ({ label: p, v: n })))}`)}`;
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-pw]"); if (b) { partnerWindow = b.dataset.pw; render(); } });
 
