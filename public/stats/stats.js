@@ -371,7 +371,7 @@ function handicapsView() {
   const ratings = new Map((D.ratings || []).map(r => [`${r.course}|${r.tees}|${r.gender}`, r]));
   const players = [...new Set(D.rounds.map(r => r.player))];
   const rows = players.map(p => {
-    const full = D.rounds.filter(r => r.player === p && r.full && !r.tees.includes("/")).sort((a, b) => b.date.localeCompare(a.date));
+    const full = D.rounds.filter(r => r.player === p && r.full && !r.tees.includes(" / ")).sort((a, b) => b.date.localeCompare(a.date));
     const cat = D.ratingCategories?.[p] || "M";
     // A 9-hole round on an 18-hole course uses that nine's own rating ("White F9" / "White B9"); never the 18-hole one.
     const rate = r => {
@@ -381,7 +381,7 @@ function handicapsView() {
       return side ? ratings.get(`${r.course}|${t} ${side}|${cat}`) : undefined;
     };
     // Two rated 9-hole rounds, in date order, combine into one 18-hole score: ratings add, slopes average.
-    const nines = D.rounds.filter(r => r.player === p && r.count === 9 && !r.tees.includes("/") && rate(r)).sort((a, b) => a.date.localeCompare(b.date) || a.roundNumber - b.roundNumber);
+    const nines = D.rounds.filter(r => r.player === p && r.count === 9 && !r.tees.includes(" / ") && rate(r)).sort((a, b) => a.date.localeCompare(b.date) || a.roundNumber - b.roundNumber);
     const combined = [];
     for (let i = 0; i + 1 < nines.length; i += 2) {
       const [a, b] = [nines[i], nines[i + 1]], ra = rate(a), rb = rate(b);
