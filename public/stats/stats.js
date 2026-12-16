@@ -372,17 +372,26 @@ function handicapsView() {
   const players = [...new Set(D.rounds.map(r => r.player))];
   const rows = players.map(p => {
     const full = D.rounds.filter(r => r.player === p && r.full && !r.tees.includes("/")).sort((a, b) => b.date.localeCompare(a.date));
-    if (full.length < 3) return null;
     const cat = D.ratingCategories?.[p] || "M";
-    const diffs = full.slice(0, 20).map(r => { const rt = ratings.get(`${r.course}|${r.holes[0].tees}|${cat}`); return rt ? (113 / rt.slope) * (adjusted(r) - rt.rating) : null; });
+    const rate = r => ratings.get(`${r.course}|${r.holes[0].tees}|${cat}`);
+    // Two rated 9-hole rounds, in date order, combine into one 18-hole score: ratings add, slopes average.
+    const nines = D.rounds.filter(r => r.player === p && r.count === 9 && !r.tees.includes("/") && rate(r)).sort((a, b) => a.date.localeCompare(b.date) || a.roundNumber - b.roundNumber);
+    const combined = [];
+    for (let i = 0; i + 1 < nines.length; i += 2) {
+      const [a, b] = [nines[i], nines[i + 1]], ra = rate(a), rb = rate(b);
+      combined.push({ date: b.date, nine: true, diff: (113 / Math.round((ra.slope + rb.slope) / 2)) * (adjusted(a) + adjusted(b) - ra.rating - rb.rating) });
+    }
+    const scored = [...full.map(r => ({ date: r.date, r })), ...combined].sort((a, b) => b.date.localeCompare(a.date));
+    if (scored.length < 3) return null;
+    const diffs = scored.slice(0, 20).map(x => { if (x.nine) return x.diff; const rt = rate(x.r); return rt ? (113 / rt.slope) * (adjusted(x.r) - rt.rating) : null; });
     const rated = diffs.filter(d => d != null);
     const n = rated.length; const use = n >= 20 ? 8 : n >= 19 ? 7 : n >= 17 ? 6 : n >= 15 ? 5 : n >= 12 ? 4 : n >= 9 ? 3 : n >= 7 ? 2 : n >= 3 ? 1 : 0;
     const index = use ? avg(rated.sort((a, b) => a - b).slice(0, use)) : null;
-    const bench = avg(full.slice(0, 20).map(r => r.score - r.par));
-    return { p, n: full.length, rated: n, index, bench, last: full[0].date };
-  }).filter(Boolean).sort((a, b) => (a.index ?? 99) - (b.index ?? 99) || a.bench - b.bench);
-  return card("Handicaps", "Estimated index uses the official USGA course rating and slope where we have one for that course and tees (best differentials of the last 20 rated rounds, scores capped at double bogey per hole as an approximation of net double bogey). Rounds on courses without a matched rating are left out. The benchmark is simply average strokes over par in the last 20 full rounds. Neither is an official GHIN handicap.",
-    `<div class="scroll"><table class="data"><thead><tr><th>Golfer</th><th class="n">Est. index</th><th class="n">Rated rounds (of last 20)</th><th class="n">Over par (last 20)</th><th class="n">Full rounds</th><th>Last round</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.p)}</td><td class="n"><b>${r.index == null ? "–" : fmt(r.index)}</b></td><td class="n">${r.rated}</td><td class="n">+${fmt(r.bench)}</td><td class="n">${r.n}</td><td>${r.last}</td></tr>`).join("")}</tbody></table></div>${(D.ratings || []).length ? "" : `<p class="notice">Course ratings are still being matched to your courses and tees, so only the benchmark shows for now.</p>`}`);
+    const bench = full.length ? avg(full.slice(0, 20).map(r => r.score - r.par)) : null;
+    return { p, n: full.length, rated: n, nines: combined.length, index, bench, last: scored[0].date };
+  }).filter(Boolean).sort((a, b) => (a.index ?? 99) - (b.index ?? 99) || (a.bench ?? 99) - (b.bench ?? 99));
+  return card("Handicaps", "Estimated index uses the official USGA course rating and slope where we have one for that course and tees (best differentials of the last 20 rated rounds, scores capped at double bogey per hole as an approximation of net double bogey). Rated 9-hole rounds are paired in date order into 18-hole scores, as the handicap system does. Rounds on courses without a matched rating are left out. The benchmark is simply average strokes over par in the last 20 full rounds. Neither is an official GHIN handicap.",
+    `<div class="scroll"><table class="data"><thead><tr><th>Golfer</th><th class="n">Est. index</th><th class="n">Rated rounds (of last 20)</th><th class="n">Over par (last 20)</th><th class="n">Full rounds</th><th>Last round</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.p)}</td><td class="n"><b>${r.index == null ? "–" : fmt(r.index)}</b></td><td class="n">${r.rated}</td><td class="n">${r.bench == null ? "–" : "+" + fmt(r.bench)}</td><td class="n">${r.n}${r.nines ? ` <span class="muted">+ ${r.nines} paired 9s</span>` : ""}</td><td>${r.last}</td></tr>`).join("")}</tbody></table></div>${(D.ratings || []).length ? "" : `<p class="notice">Course ratings are still being matched to your courses and tees, so only the benchmark shows for now.</p>`}`);
 }
 const adjusted = r => r.holes.reduce((s, h) => s + Math.min(h.score, h.par + 2), 0);
 
