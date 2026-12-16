@@ -84,3 +84,8 @@ table.heat td.h { min-width: 72px; width: 72px; }
 .hc-how { margin-top: 12px; font-size: 13px; color: var(--muted); }
 .hc-how summary { cursor: pointer; font-weight: 600; }
 .hc-how p { margin: 8px 0 0; max-width: 70ch; }
+
+table.data.sortable thead th { cursor: pointer; user-select: none; }
+table.data.sortable thead th:hover { color: var(--ink); }
+table.data.sortable thead th[aria-sort="ascending"]::after { content: " ▲"; font-size: 10px; }
+table.data.sortable thead th[aria-sort="descending"]::after { content: " ▼"; font-size: 10px; }

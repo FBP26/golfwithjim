@@ -453,7 +453,37 @@ function render() {
   document.querySelectorAll(".view-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === state.view)));
   const fn = { overview, rounds: roundsView, best: bestView, course: courseView, holes: holesView, years: yearsView, golfers: golfersView, map: mapView, trophies: trophiesView, handicaps: handicapsView }[state.view] || overview;
   $("#view").innerHTML = fn();
+  applySorts();
 }
+// ---------- click a column name to sort any table ----------
+const sorts = new Map(); // "view|card title|table #" -> { col, dir }
+const tableKey = t => { const c = t.closest(".card"); const all = [...(c || document).querySelectorAll("table.data")]; return `${state.view}|${c?.querySelector("h2")?.textContent || ""}|${all.indexOf(t)}`; };
+const cellVal = td => {
+  const t = (td?.textContent || "").trim();
+  if (!t || t === "–" || t === "-" || /^needs/.test(t)) return null;
+  const best = t.match(/^best (\d+) of (\d+)/); if (best) return +best[2] * 100 + +best[1];
+  if (/^E$/.test(t)) return 0;
+  const num = t.replace(/,/g, "").match(/^[+−-]?\d+(\.\d+)?/);
+  if (num && !/^\d{4}-\d{2}-\d{2}/.test(t) && !/^\d{1,2}\/\d{1,2}\/\d{2,4}/.test(t)) return parseFloat(num[0].replace("−", "-"));
+  const d = Date.parse(t); if (!isNaN(d) && /\d{4}/.test(t)) return d;
+  return t.toLowerCase();
+};
+function sortTable(t, col, dir) {
+  const tb = t.tBodies[0]; if (!tb) return;
+  const rows = [...tb.rows], vals = new Map(rows.map(r => [r, cellVal(r.cells[col])]));
+  rows.sort((a, b) => { const x = vals.get(a), y = vals.get(b); if (x == null) return y == null ? 0 : 1; if (y == null) return -1;
+    const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true }); return dir * c; });
+  tb.append(...rows);
+  [...t.tHead.rows[0].cells].forEach((th, i) => th.setAttribute("aria-sort", i === col ? (dir > 0 ? "ascending" : "descending") : "none"));
+}
+function applySorts() { document.querySelectorAll("#view table.data").forEach(t => { if (!t.tHead) return; t.classList.add("sortable"); const s = sorts.get(tableKey(t)); if (s) sortTable(t, s.col, s.dir); }); }
+document.addEventListener("click", e => {
+  const th = e.target.closest("table.data thead th"); if (!th) return;
+  const t = th.closest("table"), col = th.cellIndex, k = tableKey(t), cur = sorts.get(k);
+  const first = [...t.tBodies[0].rows].map(r => cellVal(r.cells[col])).find(v => v != null);
+  const dir = cur?.col === col ? -cur.dir : (typeof first === "number" ? -1 : 1);
+  sorts.set(k, { col, dir }); sortTable(t, col, dir);
+});
 function shell() {
   $(".view-tabs").innerHTML = VIEWS.map(([k, l]) => `<button role="tab" type="button" data-view="${k}">${l}</button>`).join("");
   $(".view-tabs").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (!b) return; state.view = b.dataset.view; writeHash(); render(); });
