@@ -389,16 +389,30 @@ function handicapsView() {
     }
     const scored = [...full.map(r => ({ date: r.date, r })), ...combined].sort((a, b) => b.date.localeCompare(a.date));
     if (scored.length < 3) return null;
-    const diffs = scored.slice(0, 20).map(x => { if (x.nine) return x.diff; const rt = rate(x.r); return rt ? (113 / rt.slope) * (adjusted(x.r) - rt.rating) : null; });
-    const rated = diffs.filter(d => d != null);
-    const n = rated.length; const use = n >= 20 ? 8 : n >= 19 ? 7 : n >= 17 ? 6 : n >= 15 ? 5 : n >= 12 ? 4 : n >= 9 ? 3 : n >= 7 ? 2 : n >= 3 ? 1 : 0;
-    const index = use ? avg(rated.sort((a, b) => a - b).slice(0, use)) : null;
+    const diffOf = x => { if (x.nine) return x.diff; const rt = rate(x.r); return rt ? (113 / rt.slope) * (adjusted(x.r) - rt.rating) : null; };
+    // WHS: best N of the most recent 20 rated scores (fewer scores, fewer counted).
+    const indexOf = list => {
+      const d = list.slice(0, 20).map(diffOf).filter(v => v != null), n = d.length;
+      const use = n >= 20 ? 8 : n >= 19 ? 7 : n >= 17 ? 6 : n >= 15 ? 5 : n >= 12 ? 4 : n >= 9 ? 3 : n >= 7 ? 2 : n >= 3 ? 1 : 0;
+      return { n, use, index: use ? avg(d.sort((x, y) => x - y).slice(0, use)) : null };
+    };
+    const now = indexOf(scored);
+    const ago = new Date(Date.now() - 91 * 86400000).toISOString().slice(0, 10);
+    const then = indexOf(scored.filter(x => x.date <= ago)).index;
     const bench = full.length ? avg(full.slice(0, 20).map(r => r.score - r.par)) : null;
-    return { p, n: full.length, rated: n, nines: combined.length, index, bench, last: scored[0].date };
+    const nineCount = D.rounds.filter(r => r.player === p && r.count === 9).length;
+    return { p, ...now, trend: now.index != null && then != null && scored[0].date > ago ? now.index - then : null, bench, n: full.length, nineCount, last: scored[0].date };
   }).filter(Boolean).sort((a, b) => (a.index ?? 99) - (b.index ?? 99) || (a.bench ?? 99) - (b.bench ?? 99));
-  return card("Handicaps", "Estimated index uses the official USGA course rating and slope where we have one for that course and tees (best differentials of the last 20 rated rounds, scores capped at double bogey per hole as an approximation of net double bogey). Rated 9-hole rounds are paired in date order into 18-hole scores, as the handicap system does. Rounds on courses without a matched rating are left out. The benchmark is simply average strokes over par in the last 20 full rounds. Neither is an official GHIN handicap.",
-    `<div class="scroll"><table class="data"><thead><tr><th>Golfer</th><th class="n">Est. index</th><th class="n">Rated rounds (of last 20)</th><th class="n">Over par (last 20)</th><th class="n">Full rounds</th><th>Last round</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.p)}</td><td class="n"><b>${r.index == null ? "–" : fmt(r.index)}</b></td><td class="n">${r.rated}</td><td class="n">${r.bench == null ? "–" : "+" + fmt(r.bench)}</td><td class="n">${r.n}${r.nines ? ` <span class="muted">+ ${r.nines} paired 9s</span>` : ""}</td><td>${r.last}</td></tr>`).join("")}</tbody></table></div>${(D.ratings || []).length ? "" : `<p class="notice">Course ratings are still being matched to your courses and tees, so only the benchmark shows for now.</p>`}`);
+  const cutoff = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
+  const active = rows.filter(r => r.last >= cutoff), shown = hcpWho === "all" ? rows : active;
+  const trend = t => t == null || Math.abs(t) < 0.05 ? `<span class="muted">–</span>` : `<span class="${t < 0 ? "hc-better" : "hc-worse"}" title="vs. 3 months ago">${t < 0 ? "▼" : "▲"} ${fmt(Math.abs(t))}</span>`;
+  const seg = `<div class="seg" style="margin-bottom:12px">${[["active", `Played in the last year (${active.length})`], ["all", `Everyone (${rows.length})`]].map(([k, l]) => `<button type="button" data-hcw="${k}" aria-pressed="${hcpWho === k}">${l}</button>`).join("")}</div>`;
+  const how = `<details class="hc-how"><summary>How it's calculated</summary><p>Each 18-hole score is turned into a differential using the course rating and slope for the tees played: (113 ÷ slope) × (adjusted score − rating). Scores are capped at double bogey per hole. Two 9-hole rounds are paired, in date order, into one 18-hole score. The index is the average of the best differentials from the most recent 20 scores: best 8 of 20, fewer when there are fewer scores, down to best 1 of 3. The trend compares today's index with what it was 3 months ago. "Avg vs par" is plain strokes over par across the last 20 full rounds. This is an estimate, not an official GHIN handicap.</p></details>`;
+  return card("Handicaps", "Estimated handicap index from course rating and slope, the way the World Handicap System does it.",
+    `${seg}<div class="scroll"><table class="data hc"><thead><tr><th>Golfer</th><th class="n">Index</th><th class="n">3-mo trend</th><th class="n">Counts</th><th class="n">Avg vs par</th><th class="n">Rounds</th><th>Last played</th></tr></thead><tbody>${shown.map(r => `<tr><td>${esc(r.p)}</td><td class="n hc-idx">${r.index == null ? "–" : fmt(r.index)}</td><td class="n">${trend(r.trend)}</td><td class="n">${r.use ? `best ${r.use} of ${r.n}` : `<span class="muted">needs 3</span>`}</td><td class="n">${r.bench == null ? "–" : "+" + fmt(r.bench)}</td><td class="n">${r.n}${r.nineCount ? ` <span class="muted">· ${r.nineCount} nines</span>` : ""}</td><td>${fmtDate(r.last)}</td></tr>`).join("")}</tbody></table></div>${how}`);
 }
+let hcpWho = "active";
+document.addEventListener("click", e => { const b = e.target.closest("[data-hcw]"); if (b) { hcpWho = b.dataset.hcw; render(); } });
 const adjusted = r => r.holes.reduce((s, h) => s + Math.min(h.score, h.par + 2), 0);
 
 // ---------- shell ----------

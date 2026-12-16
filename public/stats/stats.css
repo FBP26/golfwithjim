@@ -77,3 +77,10 @@ table.heat td.h { min-width: 72px; width: 72px; }
 .upnext { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
 .upnext .up { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--line2); }
 .upnext .up b { font-size: 17px; }
+
+.hc .hc-idx { font-weight: 800; font-size: 17px; }
+.hc-better { color: var(--good, #3fb26b); font-weight: 600; }
+.hc-worse { color: var(--bad, #d9534f); font-weight: 600; }
+.hc-how { margin-top: 12px; font-size: 13px; color: var(--muted); }
+.hc-how summary { cursor: pointer; font-weight: 600; }
+.hc-how p { margin: 8px 0 0; max-width: 70ch; }
