@@ -157,19 +157,45 @@ function overview() {
     </div>
     ${card("Are you improving?", "The same numbers over different stretches. Average and best only count full 18-hole rounds.", `<div class="scroll"><table class="data"><thead><tr><th>Stretch</th><th class="n">Rounds</th><th class="n">Avg 18</th><th class="n">Best 18</th><th class="n">Over par / hole</th><th class="n">FIR</th><th class="n">GIR</th></tr></thead><tbody>${windows}</tbody></table></div>`)}
     <div class="two">
-      ${card("After the fairway and green", "What happens next: how often each fairway/green combination ends in birdie, par, bogey or worse. Par 4s and 5s with tracking only.", fl)}
+      ${card("After the fairway and green", "Each tee shot and approach combination, split by how the hole ended. The number on the right is how many holes. Par 4s and 5s with tracking only.", fl)}
       ${state.player ? card(`${esc(state.player)}'s best holes`, "The 100 holes with the most good scores: most birdies and eagles first, then most pars, then most bogeys. Click a picture for a closer look.", bestHolesFor(holes)) : card("Most birdied holes", "Holes with the most birdies or better.", birdied)}
-    </div>`;
+    </div>
+    ${card("From tee to finish", "Follow every tracked par 4 and 5 from the tee shot to the approach to the result. Band width = number of holes; hover a band for the count.", flowSankey(holes))}`;
 }
 const kpi = (v, l) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+// After the fairway and green: tracked par 4s and 5s, grouped by tee shot and approach.
+const FLOW_OUT = [["good", "Birdie+", "var(--birdie)"], ["par", "Par", "#3d6b50"], ["bogey", "Bogey", "#b9772f"], ["worse", "Double+", "#8a3b1e"]];
+const flowOut = h => h.diff < 0 ? "good" : h.diff === 0 ? "par" : h.diff === 1 ? "bogey" : "worse";
+const FLOW_TEE = [["fw", "Fairway hit"], ["nofw", "Fairway missed"]], FLOW_APP = [["sg", "Super green"], ["g", "Green in reg"], ["miss", "Missed green"]];
+const flowTee = h => h.fir ? "fw" : "nofw", flowApp = h => h.green === "sgir" ? "sg" : h.green === "gir" ? "g" : "miss";
+const flowTracked = holes => holes.filter(h => h.fir != null && h.green != null && h.par > 3 && !h.condition);
+const flowKey = `<div class="keyrow">${FLOW_OUT.map(([, l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`;
+const pctR = (a, b) => b ? `${Math.round(100 * a / b)}%` : "–";
 function flow(holes) {
-  const tracked = holes.filter(h => h.fir != null && h.green != null && h.par > 3);
-  if (!tracked.length) return `<p class="muted">No tracked fairways and greens for these filters (tracking started Oct 2020).</p>`;
-  const groups = [["Fairway + green", h => h.fir && h.green !== "miss"], ["Fairway, missed green", h => h.fir && h.green === "miss"], ["Missed fairway, hit green", h => !h.fir && h.green !== "miss"], ["Missed both", h => !h.fir && h.green === "miss"], ["Super green hit", h => h.green === "sgir"], ["Super green missed", h => h.green !== "sgir"]];
-  return `<div class="scroll"><table class="data flow"><thead><tr><th>Tee shot → approach</th><th>Holes</th>${["birdie", "par", "bogey", "double"].map(k => `<th>${k === "double" ? "Double+" : LABEL[k]}${k === "birdie" ? "+" : ""}</th>`).join("")}</tr></thead><tbody>${groups.map(([label, f]) => {
-    const hs = tracked.filter(f), c = resultCounts(hs);
-    return `<tr><td style="text-align:left">${label}</td><td>${hs.length}</td><td>${pct(c.eagle + c.birdie, hs.length)}</td><td>${pct(c.par, hs.length)}</td><td>${pct(c.bogey, hs.length)}</td><td>${pct(c.double + c.triple, hs.length)}</td></tr>`;
-  }).join("")}</tbody></table></div>`;
+  const hs = flowTracked(holes);
+  if (!hs.length) return `<p class="muted">No tracked fairways and greens for these filters (tracking started Oct 2020).</p>`;
+  return FLOW_TEE.flatMap(([t]) => FLOW_APP.map(([a, al]) => [`${t === "fw" ? "Fairway" : "Missed fairway"} → ${al}`, hs.filter(h => flowTee(h) === t && flowApp(h) === a)])).map(([l, g]) => {
+    const c = Object.fromEntries(FLOW_OUT.map(([k]) => [k, g.filter(h => flowOut(h) === k).length]));
+    return `<div class="sb-row"><span>${l}</span><div class="sb">${FLOW_OUT.map(([k, kl, col]) => c[k] ? `<span style="flex:${c[k]};background:${col}" title="${kl}: ${c[k]} of ${g.length}">${c[k] / g.length >= .09 ? pctR(c[k], g.length) : ""}</span>` : "").join("")}</div><span class="n">${g.length}</span></div>`;
+  }).join("") + flowKey;
+}
+// Sankey: tee shot → approach → result; band width = number of holes.
+function flowSankey(holes) {
+  const hs = flowTracked(holes);
+  if (!hs.length) return `<p class="muted">No tracked fairways and greens for these filters.</p>`;
+  const W = 900, H = 340, nodeW = 14, gap = 14, cols = [20, 430, 866];
+  const keys = [flowTee, flowApp, flowOut], levels = [FLOW_TEE.map(([k, l]) => ({ k, l })), FLOW_APP.map(([k, l]) => ({ k, l })), FLOW_OUT.map(([k, l, c]) => ({ k, l, c }))];
+  const tot = hs.length, scale = (H - gap * 3) / tot;
+  levels.forEach((lv, i) => { let y = 0; for (const n of lv) { n.n = hs.filter(h => keys[i](h) === n.k).length; n.h = Math.max(2, n.n * scale); n.y = y; n.x = cols[i]; n.inY = n.outY = y; y += n.h + gap; } });
+  const teeCol = { fw: "#3d8f5f", nofw: "#9a8a5a" }, appCol = { sg: "#c9a227", g: "#4f9dff", miss: "#7a7f86" };
+  const links = [];
+  for (const a of levels[0]) for (const b of levels[1]) { const n = hs.filter(h => flowTee(h) === a.k && flowApp(h) === b.k).length; if (n) links.push({ a, b, n, c: teeCol[a.k] }); }
+  for (const a of levels[1]) for (const b of levels[2]) { const n = hs.filter(h => flowApp(h) === a.k && flowOut(h) === b.k).length; if (n) links.push({ a, b, n, c: appCol[a.k] }); }
+  const paths = links.map(L => { const w = L.n * scale, y0 = L.a.outY + w / 2, y1 = L.b.inY + w / 2; L.a.outY += w; L.b.inY += w; const x0 = L.a.x + nodeW, x1 = L.b.x, mx = (x0 + x1) / 2;
+    return `<path d="M${x0},${y0} C${mx},${y0} ${mx},${y1} ${x1},${y1}" stroke="${L.c}" stroke-width="${Math.max(1, w)}" fill="none" opacity=".45"><title>${L.a.l} → ${L.b.l}: ${L.n} (${pctR(L.n, L.a.n)} of ${L.a.l.toLowerCase()})</title></path>`; }).join("");
+  const nodes = levels.flatMap((lv, i) => lv.map(n => { const x = i === 2 ? n.x - 6 : n.x + nodeW + 6, anc = i === 2 ? "end" : "start", mid = n.y + n.h / 2, small = n.h < 26;
+    return `<rect x="${n.x}" y="${n.y}" width="${nodeW}" height="${n.h}" rx="3" fill="${i === 0 ? teeCol[n.k] : i === 1 ? appCol[n.k] : n.c}"/><text x="${x}" y="${mid}" dy="${small ? 4 : -2}" text-anchor="${anc}">${n.l}${small ? ` <tspan class="sub">${n.n} · ${pctR(n.n, tot)}</tspan>` : ""}</text>${small ? "" : `<text class="sub" x="${x}" y="${mid}" dy="13" text-anchor="${anc}">${n.n} · ${pctR(n.n, tot)}</text>`}`; })).join("");
+  return `<svg class="sk" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Tee shot to approach to result">${paths}${nodes}</svg>`;
 }
 function bestHolesFor(holes) {
   const m = new Map();
