@@ -158,18 +158,30 @@ function overview() {
     ${card("Are you improving?", "The same numbers over different stretches. Average and best only count full 18-hole rounds.", `<div class="scroll"><table class="data"><thead><tr><th>Stretch</th><th class="n">Rounds</th><th class="n">Avg 18</th><th class="n">Best 18</th><th class="n">Over par / hole</th><th class="n">FIR</th><th class="n">GIR</th></tr></thead><tbody>${windows}</tbody></table></div>`)}
     <div class="two">
       ${card("After the fairway and green", "What happens next: how often each fairway/green combination ends in birdie, par, bogey or worse. Par 4s and 5s with tracking only.", fl)}
-      ${card("Most birdied holes", "Holes with the most birdies or better.", birdied)}
+      ${state.player ? card(`${esc(state.player)}'s best holes`, "Top 10 holes by results: an eagle counts as 3 birdies. Ties go to more pars, then more bogeys, then the harder hole (lower handicap), then the longer hole. Click a hole to open it in Hole preview.", bestHolesFor(holes)) : card("Most birdied holes", "Holes with the most birdies or better.", birdied)}
     </div>`;
 }
 const kpi = (v, l) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
 function flow(holes) {
   const tracked = holes.filter(h => h.fir != null && h.green != null && h.par > 3);
   if (!tracked.length) return `<p class="muted">No tracked fairways and greens for these filters (tracking started Oct 2020).</p>`;
-  const groups = [["Fairway + green", h => h.fir && h.green !== "miss"], ["Fairway, missed green", h => h.fir && h.green === "miss"], ["Missed fairway, hit green", h => !h.fir && h.green !== "miss"], ["Missed both", h => !h.fir && h.green === "miss"]];
+  const groups = [["Fairway + green", h => h.fir && h.green !== "miss"], ["Fairway, missed green", h => h.fir && h.green === "miss"], ["Missed fairway, hit green", h => !h.fir && h.green !== "miss"], ["Missed both", h => !h.fir && h.green === "miss"], ["Super green hit", h => h.green === "sgir"], ["Super green missed", h => h.green !== "sgir"]];
   return `<div class="scroll"><table class="data flow"><thead><tr><th>Tee shot → approach</th><th>Holes</th>${["birdie", "par", "bogey", "double"].map(k => `<th>${k === "double" ? "Double+" : LABEL[k]}${k === "birdie" ? "+" : ""}</th>`).join("")}</tr></thead><tbody>${groups.map(([label, f]) => {
     const hs = tracked.filter(f), c = resultCounts(hs);
     return `<tr><td style="text-align:left">${label}</td><td>${hs.length}</td><td>${pct(c.eagle + c.birdie, hs.length)}</td><td>${pct(c.par, hs.length)}</td><td>${pct(c.bogey, hs.length)}</td><td>${pct(c.double + c.triple, hs.length)}</td></tr>`;
   }).join("")}</tbody></table></div>`;
+}
+function bestHolesFor(holes) {
+  const m = new Map();
+  for (const h of holes) { if (h.condition) continue; const k = `${h.round.course}|${h.hole}`; if (!m.has(k)) m.set(k, []); m.get(k).push(h); }
+  const rows = [...m].map(([k, hs]) => { const [course, n] = k.split("|"), c = resultCounts(hs), last = hs.reduce((a, b) => (b.round.date > a.round.date ? b : a));
+    return { course, hole: Number(n), hs, c, pts: c.birdie + 3 * c.eagle, par: last.par, yards: last.yards || 0, hcp: last.handicap || 99 }; });
+  rows.sort((a, b) => b.pts - a.pts || b.c.par - a.c.par || b.c.bogey - a.c.bogey || b.c.double - a.c.double || a.hcp - b.hcp || b.yards - a.yards);
+  if (!rows.length) return `<p class="muted">No holes for these filters.</p>`;
+  return `<div class="scroll"><table class="data bestholes"><thead><tr><th></th><th>Hole</th><th class="n">Birdie pts</th><th class="n">Par</th><th class="n">Bogey</th><th class="n">Double+</th><th class="n">Played</th></tr></thead><tbody>${rows.slice(0, 10).map(r => `<tr>
+    <td class="ph"><a href="${tourLink(r.course, r.hole)}">${holePh(r.course, r.hole, "mini")}</a></td>
+    <td><b>${esc(r.course)} #${r.hole}</b><br><span class="muted">par ${r.par}${r.yards ? ` · ${r.yards}` : ""}${r.hcp < 99 ? ` · hcp ${r.hcp}` : ""}</span></td>
+    <td class="n"><b>${r.pts || ""}</b>${r.c.eagle ? ` <span class="muted">(${r.c.eagle} eagle${r.c.eagle > 1 ? "s" : ""})</span>` : ""}</td><td class="n">${r.c.par || ""}</td><td class="n">${r.c.bogey || ""}</td><td class="n">${(r.c.double + r.c.triple) || ""}</td><td class="n">${r.hs.length}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function mostBirdied(holes) {
   const m = new Map(); for (const h of holes.filter(h => h.diff < 0)) { const k = `${h.round.course}|${h.hole}`; m.set(k, (m.get(k) || 0) + 1); }
