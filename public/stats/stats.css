@@ -154,3 +154,13 @@ body.hp-open { overflow: hidden; }
 .fg i { font-style: normal; font-size: 10px; font-weight: 800; padding: 0 3px; border-radius: 3px; line-height: 14px; background: #3d6b50; color: #fff; }
 .fg i.sg { background: #c9a227; color: #111; }
 .hp-recent > div { min-width: 48px; }
+
+/* recent scores: score box, then F | G under it (half width each), then the date — tight */
+.hp-recent { gap: 8px 6px; }
+.hp-recent > div { min-width: 0; width: 46px; gap: 1px; }
+.hp-recent > div > span:first-child { width: 100%; box-sizing: border-box; outline: none !important; }
+.hp-recent .fg { width: 100%; min-width: 0; gap: 2px; display: grid; grid-template-columns: 1fr 1fr; min-height: 14px; }
+.hp-recent .fg > span { display: flex; }
+.hp-recent .fg > span:last-child { justify-content: flex-end; }
+.hp-recent .fg i { width: 100%; text-align: center; padding: 0; }
+.hp-recent small { font-size: 10px; line-height: 1.1; white-space: nowrap; }
