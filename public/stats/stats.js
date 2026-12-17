@@ -157,14 +157,10 @@ function overview() {
     </div>
     ${card("Are you improving?", "The same numbers over different stretches. Average and best only count full 18-hole rounds.", `<div class="scroll"><table class="data"><thead><tr><th>Stretch</th><th class="n">Rounds</th><th class="n">Avg 18</th><th class="n">Best 18</th><th class="n">Over par / hole</th><th class="n">FIR</th><th class="n">GIR</th></tr></thead><tbody>${windows}</tbody></table></div>`)}
     <div class="two">
-      ${card("After the fairway and green", "Each tee shot and approach combination, split by how the hole ended. The number on the right is how many holes. Par 4s and 5s with tracking only.", fl)}
+      ${card("After the tee shot and approach", "How the hole ended after each tee shot and approach. The number on the right is how many holes. Holes with fairways and greens tracked only.", `<h3 class="subhead">Par 4s and 5s</h3>${fl}<h3 class="subhead">Par 3s</h3>${flow(holes, true)}`)}
       ${state.player ? card(`${esc(state.player)}'s best holes`, "The 100 holes with the most good scores: most birdies and eagles first, then most pars, then most bogeys. Click a picture for a closer look.", bestHolesFor(holes)) : card("Most birdied holes", "Holes with the most birdies or better.", birdied)}
     </div>
-    ${card("From tee to finish", "Follow every tracked par 4 and 5 from the tee shot to the approach to the result. Band width = number of holes. Click a bar or band for its totals.", flowSankey(holes))}
-    <div class="two">
-      ${card("Par 3s: after the tee shot", "Green hit or missed off the tee, split by how the hole ended. The number on the right is how many holes.", flow(holes, true))}
-      ${card("Par 3s: from tee to finish", "Every tracked par 3 from the tee shot to the result. Click a bar or band for its totals.", flowSankey(holes, true))}
-    </div>`;
+    ${card("From tee to finish", "Follow every tracked hole from the tee shot to the result. Band width = number of holes. Click a bar or band for its totals.", `<h3 class="subhead">Par 4s and 5s: tee shot → approach → result</h3>${flowSankey(holes)}<h3 class="subhead">Par 3s: tee shot → result</h3>${flowSankey(holes, true)}`)}`;
 }
 const kpi = (v, l) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
 // After the fairway and green: tracked par 4s and 5s, grouped by tee shot and approach.
