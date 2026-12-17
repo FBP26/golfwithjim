@@ -9,7 +9,7 @@
 <link rel="icon" href="../golf-icon.svg">
 <link rel="stylesheet" href="golf.css?v=20261122e">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="tour.css?v=20261215e">
+<link rel="stylesheet" href="tour.css?v=20261217a">
 </head>
 <body class="tour">
 <header class="top">
@@ -17,18 +17,20 @@
   <nav aria-label="Golf Stats"><a href="./">Stats</a><a href="tour.html" aria-current="page">Hole preview</a><a href="enter.html">Enter scores</a><a href="course.html">Add a course</a><a href="../">Tee times</a></nav>
 </header>
 <main>
-  <section class="card tour-bar">
-    <label class="field">Course<select id="t-course"></select></label>
-    <label class="field">Tees<select id="t-tees"></select></label>
-    <label class="field">Stats for<select id="t-player"></select></label>
-    <div class="holes-strip" id="t-holes" role="tablist" aria-label="Holes"></div>
-  </section>
   <section class="tour-main">
     <div class="tour-map-wrap card">
       <div id="t-view" class="tour-view" aria-label="Satellite view of the hole"><div id="t-map" class="tour-map"></div><span class="tour-attr">© Esri · © OpenStreetMap</span></div>
       <div class="tour-nav"><button type="button" class="btn" id="t-prev">‹ Prev</button><span id="t-title" class="tour-title"></span><button type="button" class="btn" id="t-next">Next ›</button></div>
     </div>
-    <aside class="tour-side" id="t-side"></aside>
+    <div class="tour-right">
+      <section class="card tour-bar">
+    <label class="field">Course<select id="t-course"></select></label>
+    <label class="field">Tees<select id="t-tees"></select></label>
+    <label class="field">Stats for<select id="t-player"></select></label>
+    <div class="holes-strip" id="t-holes" role="tablist" aria-label="Holes"></div>
+  </section>
+      <aside class="tour-side" id="t-side"></aside>
+    </div>
   </section>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
