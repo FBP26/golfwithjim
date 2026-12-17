@@ -158,7 +158,7 @@ function overview() {
     ${card("Are you improving?", "The same numbers over different stretches. Average and best only count full 18-hole rounds.", `<div class="scroll"><table class="data"><thead><tr><th>Stretch</th><th class="n">Rounds</th><th class="n">Avg 18</th><th class="n">Best 18</th><th class="n">Over par / hole</th><th class="n">FIR</th><th class="n">GIR</th></tr></thead><tbody>${windows}</tbody></table></div>`)}
     <div class="two">
       ${card("After the fairway and green", "What happens next: how often each fairway/green combination ends in birdie, par, bogey or worse. Par 4s and 5s with tracking only.", fl)}
-      ${state.player ? card(`${esc(state.player)}'s best holes`, "Top 10 holes by results: an eagle counts as 3 birdies. Ties go to more pars, then more bogeys, then the harder hole (lower handicap), then the longer hole. Click a hole to open it in Hole preview.", bestHolesFor(holes)) : card("Most birdied holes", "Holes with the most birdies or better.", birdied)}
+      ${state.player ? card(`${esc(state.player)}'s best holes`, "The 10 holes with the most good scores: most birdies and eagles first, then most pars, then most bogeys. Click a picture for a closer look.", bestHolesFor(holes)) : card("Most birdied holes", "Holes with the most birdies or better.", birdied)}
     </div>`;
 }
 const kpi = (v, l) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
@@ -176,12 +176,12 @@ function bestHolesFor(holes) {
   for (const h of holes) { if (h.condition) continue; const k = `${h.round.course}|${h.hole}`; if (!m.has(k)) m.set(k, []); m.get(k).push(h); }
   const rows = [...m].map(([k, hs]) => { const [course, n] = k.split("|"), c = resultCounts(hs), last = hs.reduce((a, b) => (b.round.date > a.round.date ? b : a));
     return { course, hole: Number(n), hs, c, pts: c.birdie + 3 * c.eagle, par: last.par, yards: last.yards || 0, hcp: last.handicap || 99 }; });
-  rows.sort((a, b) => b.pts - a.pts || b.c.par - a.c.par || b.c.bogey - a.c.bogey || b.c.double - a.c.double || a.hcp - b.hcp || b.yards - a.yards);
+  rows.sort((a, b) => (b.c.eagle + b.c.birdie) - (a.c.eagle + a.c.birdie) || b.c.eagle - a.c.eagle || b.c.par - a.c.par || b.c.bogey - a.c.bogey || b.c.double - a.c.double || a.hcp - b.hcp || b.yards - a.yards);
   if (!rows.length) return `<p class="muted">No holes for these filters.</p>`;
-  return `<div class="scroll"><table class="data bestholes"><thead><tr><th></th><th>Hole</th><th class="n">Birdie pts</th><th class="n">Par</th><th class="n">Bogey</th><th class="n">Double+</th><th class="n">Played</th></tr></thead><tbody>${rows.slice(0, 10).map(r => `<tr>
+  return `<div class="scroll"><table class="data bestholes"><thead><tr><th></th><th>Hole</th><th class="n">Eagle+</th><th class="n">Birdie</th><th class="n">Par</th><th class="n">Bogey</th><th class="n">Double+</th><th class="n">Played</th></tr></thead><tbody>${rows.slice(0, 10).map(r => `<tr>
     <td class="ph"><a href="${tourLink(r.course, r.hole)}">${holePh(r.course, r.hole, "mini")}</a></td>
     <td><b>${esc(r.course)} #${r.hole}</b><br><span class="muted">par ${r.par}${r.yards ? ` · ${r.yards}` : ""}${r.hcp < 99 ? ` · hcp ${r.hcp}` : ""}</span></td>
-    <td class="n"><b>${r.pts || ""}</b>${r.c.eagle ? ` <span class="muted">(${r.c.eagle} eagle${r.c.eagle > 1 ? "s" : ""})</span>` : ""}</td><td class="n">${r.c.par || ""}</td><td class="n">${r.c.bogey || ""}</td><td class="n">${(r.c.double + r.c.triple) || ""}</td><td class="n">${r.hs.length}</td></tr>`).join("")}</tbody></table></div>`;
+    <td class="n">${r.c.eagle || ""}</td><td class="n">${r.c.birdie || ""}</td><td class="n">${r.c.par || ""}</td><td class="n">${r.c.bogey || ""}</td><td class="n">${(r.c.double + r.c.triple) || ""}</td><td class="n">${r.hs.length}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function mostBirdied(holes) {
   const m = new Map(); for (const h of holes.filter(h => h.diff < 0)) { const k = `${h.round.course}|${h.hole}`; m.set(k, (m.get(k) || 0) + 1); }
@@ -506,14 +506,14 @@ const geoP = new Map();
 const holeGeo = course => { if (!geoP.has(course)) geoP.set(course, holeIndex().then(ix => ix.has(course) ? fetch(`holes/${course.replace(/[^a-z0-9]+/gi, "_")}.json`, { cache: "no-cache" }).then(r => r.json()) : null).catch(() => null)); return geoP.get(course); };
 const tourLink = (course, n) => `tour.html#${new URLSearchParams({ c: course, h: n })}`;
 const holePh = (course, n, cls = "") => `<div class="hphoto ${cls}" data-c="${esc(course)}" data-h="${n}"></div>`;
-function photoHTML(line, w, h) {
+function photoHTML(line, w, h, maxZ = 17) {
   const R = Math.PI / 180, merc = (p, z) => { const s = 256 * 2 ** z; return [(p[1] + 180) / 360 * s, (1 - Math.log(Math.tan(p[0] * R) + 1 / Math.cos(p[0] * R)) / Math.PI) / 2 * s]; };
   const tee = line[0], green = line.at(-1), lat = (tee[0] + green[0]) / 2;
   let len = 0; for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i]; len += Math.hypot((b[1] - a[1]) * 111320 * Math.cos(a[0] * R), (b[0] - a[0]) * 110540); }
   const [dx, dy] = [(green[1] - tee[1]) * Math.cos(lat * R), green[0] - tee[0]];
   const brg = Math.atan2(dx, dy) / R;
   const zf = Math.min(18.5, Math.log2(156543.03 * Math.cos(lat * R) * h * 0.8 / Math.max(len, 60)));
-  const z = Math.min(17, Math.floor(zf)), s = 2 ** (zf - z);
+  const z = Math.min(maxZ, Math.floor(zf)), s = 2 ** (zf - z);
   const px = line.map(p => merc(p, z)), cx = (Math.min(...px.map(p => p[0])) + Math.max(...px.map(p => p[0]))) / 2, cy = (Math.min(...px.map(p => p[1])) + Math.max(...px.map(p => p[1]))) / 2;
   const r = Math.hypot(w, h) / 2 / s + 8;
   let tiles = "";
@@ -529,11 +529,51 @@ async function fillPhotos(root = document) {
       const n = Number(el.dataset.h), gh = g?.holes?.find(x => x.n === n) || (n > 9 ? g?.holes?.find(x => x.n === n - 9) : null);
       if (!gh?.line?.length) { el.classList.add("hp-none"); return; }
       const w = el.clientWidth || 120, h = el.clientHeight || 180;
-      el.innerHTML = photoHTML(gh.line, w, h);
+      el.innerHTML = photoHTML(gh.line, w, h, el.classList.contains("big") ? 18 : 17);
     });
   }
 }
 new MutationObserver(() => fillPhotos()).observe(document.body, { childList: true, subtree: true });
+
+// Click a hole picture: a large view with how the golfer (or the group) plays it, without leaving the page.
+let popHole = null;
+function holePopup(course, n) {
+  popHole = { course, n };
+  const rounds = D.rounds.filter(r => r.course === course && (!state.player || r.player === state.player));
+  const hs = rounds.flatMap(r => r.holes.filter(h => h.hole === n && !h.condition).map(h => ({ ...h, r }))).sort((a, b) => b.r.date.localeCompare(a.r.date));
+  const c = resultCounts(hs), last = hs[0] || D.rounds.filter(r => r.course === course).flatMap(r => r.holes.filter(h => h.hole === n))[0];
+  const fir = hs.filter(h => h.fir != null && h.par > 3), gir = hs.filter(h => h.green != null);
+  const holesHere = [...new Set(D.rounds.filter(r => r.course === course).flatMap(r => r.holes.map(h => h.hole)))].sort((a, b) => a - b);
+  const i = holesHere.indexOf(n), prev = holesHere[i - 1], next = holesHere[i + 1];
+  const great = hs.filter(h => h.diff < 0), who = state.player || "the group";
+  const seg = k => c[k] ? `<i class="r-${k}" style="flex:${c[k]}" title="${LABEL[k]} ${c[k]}"></i>` : "";
+  let el = document.querySelector("#holepop");
+  if (!el) { el = document.createElement("div"); el.id = "holepop"; document.body.append(el); }
+  el.innerHTML = `<div class="hp-back" data-hpclose></div><div class="hp-box" role="dialog" aria-label="${esc(course)} hole ${n}">
+    <div class="hp-pic">${holePh(course, n, "big")}</div>
+    <div class="hp-side">
+      <div class="hp-top"><div><div class="muted">${esc(course)}</div><h2>Hole ${n}</h2>${last ? `<div>Par ${last.par}${last.yards ? ` · ${last.yards} yds` : ""}${last.handicap ? ` · hcp ${last.handicap}` : ""}</div>` : ""}</div>
+        <button type="button" class="hp-x" data-hpclose aria-label="Close">×</button></div>
+      <h3>How ${esc(who)} plays it</h3>
+      ${hs.length ? `<div class="kp3"><div><b>${fmt(avg(hs.map(h => h.score)), 2)}</b><span>avg score</span></div><div><b>${avg(hs.map(h => h.diff)) >= 0 ? "+" : ""}${fmt(avg(hs.map(h => h.diff)), 2)}</b><span>vs par</span></div><div><b>${hs.length}</b><span>times played</span></div></div>
+      <div class="ht-bar big">${RESULTS.map(seg).join("")}</div>
+      <div class="hp-counts">${RESULTS.filter(k => c[k]).map(k => `<span><i class="r-${k}"></i>${LABEL[k]} ${c[k]}</span>`).join("")}</div>
+      <div class="kp3">${fir.length ? `<div><b>${pct(fir.filter(h => h.fir).length, fir.length)}</b><span>fairways</span></div>` : ""}${gir.length ? `<div><b>${pct(gir.filter(h => h.green !== "miss").length, gir.length)}</b><span>greens in reg</span></div><div><b>${gir.filter(h => h.green === "sgir").length}</b><span>super greens</span></div>` : ""}</div>
+      <h4>Recent scores</h4><div class="hp-recent">${hs.slice(0, 12).map(h => `<span class="r-${resultName(h.diff)}" title="${esc(h.r.player)} · ${fmtDate(h.r.date)}">${h.score}</span>`).join("")}</div>
+      ${great.length ? `<h4>Birdies or better (${great.length})</h4><ul class="blist">${great.slice(0, 8).map(x => `<li><b>${esc(x.r.player)}</b> · ${LABEL[resultName(x.diff)].replace("+", "")} · ${fmtDate(x.r.date)}</li>`).join("")}</ul>` : `<p class="muted">No birdies here yet.</p>`}`
+      : `<p class="muted">No scores on this hole${state.player ? ` for ${esc(state.player)}` : ""} yet.</p>`}
+      <div class="hp-nav"><button type="button" class="btn" data-dir="prev" ${prev ? `data-hpgo="${prev}"` : "disabled"}>← Hole ${prev || ""}</button><button type="button" class="btn" data-dir="next" ${next ? `data-hpgo="${next}"` : "disabled"}>Hole ${next || ""} →</button><a class="btn" href="${tourLink(course, n)}">Open in Hole preview</a></div>
+    </div></div>`;
+  el.hidden = false; document.body.classList.add("hp-open");
+}
+const closeHolePop = () => { const el = document.querySelector("#holepop"); if (el) { el.hidden = true; el.innerHTML = ""; } document.body.classList.remove("hp-open"); popHole = null; };
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-hpclose]")) { closeHolePop(); return; }
+  const go = e.target.closest("[data-hpgo]"); if (go && popHole) { holePopup(popHole.course, Number(go.dataset.hpgo)); return; }
+  const a = e.target.closest('#view a[href^="tour.html#"]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+  const q = new URLSearchParams(a.getAttribute("href").split("#")[1]); e.preventDefault(); e.stopPropagation(); holePopup(q.get("c"), Number(q.get("h")));
+}, true);
+document.addEventListener("keydown", e => { if (!popHole) return; if (e.key === "Escape") closeHolePop(); else if (e.key === "ArrowLeft" || e.key === "ArrowRight") document.querySelector(`#holepop [data-dir="${e.key === "ArrowLeft" ? "prev" : "next"}"][data-hpgo]`)?.click(); });
 
 // One card per hole: picture, par and yards, then how the group plays it.
 function holeTile(course, row, extra = "") {

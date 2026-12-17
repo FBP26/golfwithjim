@@ -117,3 +117,24 @@ td.ph { width: 48px; padding-top: 3px; padding-bottom: 3px; }
 .tip-hole { display: flex; gap: 10px; align-items: flex-start; }
 .shot { display: flex; gap: 10px; align-items: center; margin: 8px 0; color: inherit; text-decoration: none; }
 .shot .hphoto.mini { width: 48px; }
+
+/* hole pop-up */
+#holepop { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; }
+#holepop[hidden] { display: none; }
+body.hp-open { overflow: hidden; }
+.hp-back { position: absolute; inset: 0; background: rgba(0,0,0,.72); }
+.hp-box { position: relative; display: flex; gap: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; width: min(980px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; }
+.hp-pic { flex: 0 0 auto; width: min(420px, 42vw); }
+.hphoto.big { width: 100%; aspect-ratio: auto; height: min(78vh, 640px); border-radius: 10px; }
+.hp-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.hp-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.hp-top h2 { margin: 2px 0; font-size: 26px; }
+.hp-x { background: none; border: 0; color: var(--ink); font-size: 30px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.hp-side h3, .hp-side h4 { margin: 6px 0 0; }
+.kp3 { display: flex; gap: 18px; flex-wrap: wrap; } .kp3 div { display: flex; flex-direction: column; } .kp3 b { font-size: 22px; } .kp3 span { color: var(--muted); font-size: 12px; }
+.ht-bar.big { height: 12px; border-radius: 6px; }
+.hp-counts { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; } .hp-counts i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.hp-recent { display: flex; flex-wrap: wrap; gap: 5px; } .hp-recent span { min-width: 28px; text-align: center; padding: 3px 6px; border-radius: 6px; font-weight: 700; }
+.blist { margin: 0; padding-left: 18px; }
+.hp-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; }
+@media (max-width: 700px) { .hp-box { flex-direction: column; } .hp-pic { width: 100%; } .hphoto.big { height: 52vh; } }
