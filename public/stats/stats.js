@@ -122,9 +122,9 @@ function hbars(rows, { color = "var(--brand2)", fmtv = v => v } = {}) {
   const max = Math.max(...rows.map(r => r.v), 1);
   return `<div class="bars">${rows.map(r => `<div class="bar"><span>${esc(r.label)}</span><div class="track"><div class="fill" style="width:${100 * r.v / max}%;background:${r.color || color}"></div></div><span class="num">${r.note ?? fmtv(r.v)}</span></div>`).join("")}</div>`;
 }
-function heatTable(rows, cols, cell, { first = "", firstCells = r => r.label } = {}) {
+function heatTable(rows, cols, cell, { first = "", firstCells = r => r.label, rowAttr = () => "" } = {}) {
   const all = rows.flatMap(r => cols.map(c => cell(r, c)).filter(Number.isFinite)); const max = Math.max(...all, 1);
-  return `<div class="scroll"><table class="data heat"><thead><tr><th>${esc(first)}</th>${cols.map(c => `<th class="n">${esc(LABEL[c] || c)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr><td>${firstCells(r)}</td>${cols.map(c => { const v = cell(r, c); const a = Number.isFinite(v) && v ? .12 + .7 * v / max : 0; return `<td class="h" style="background:rgba(47,98,201,${a.toFixed(2)});color:${a > .5 ? "#fff" : "inherit"}">${v || ""}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
+  return `<div class="scroll"><table class="data heat"><thead><tr><th>${esc(first)}</th>${cols.map(c => `<th class="n">${esc(LABEL[c] || c)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr ${rowAttr(r)}><td>${firstCells(r)}</td>${cols.map(c => { const v = cell(r, c); const a = Number.isFinite(v) && v ? .12 + .7 * v / max : 0; return `<td class="h" style="background:rgba(47,98,201,${a.toFixed(2)});color:${a > .5 ? "#fff" : "inherit"}">${v || ""}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 const card = (title, explain, body) => `<section class="card"><h2>${esc(title)}</h2>${explain ? `<p class="explain">${explain}</p>` : ""}${body}</section>`;
 const legend = keys => `<div class="legend">${keys.map(k => `<span><i style="background:${COLORS[k]}"></i>${LABEL[k]}</span>`).join("")}</div>`;
@@ -218,7 +218,7 @@ function courseView() {
   const acc = accuracy(holes);
   const dates = cr.slice().sort((a, b) => b.date.localeCompare(a.date));
   return `${card(`${pick}`, `${cr.length} rounds · ${holes.length} holes · ${fmt(avg(holes.map(h => h.diff)), 2)} over par per hole · FIR ${pct(acc.fir, acc.firN)} · GIR ${pct(acc.gir, acc.girN)}${acc.sgir ? ` · ${acc.sgir} super greens` : ""}. Pick a course in the Course filter above.`,
-      `<div class="noclip">${heatTable(holeRows, RESULTS, (r, k) => r.c[k], { first: "Hole · par · yds", firstCells: r => `<b>${r.hole}</b> <span class="muted">par ${r.par}${r.yards ? ` · ${r.yards}` : ""}${r.hcp ? ` · hcp ${r.hcp}` : ""}</span>` })}</div>`)}
+      `<div class="noclip">${heatTable(holeRows, RESULTS, (r, k) => r.c[k], { first: "Hole · par · yds", firstCells: r => `<b>${r.hole}</b> <span class="muted">par ${r.par}${r.yards ? ` · ${r.yards}` : ""}${r.hcp ? ` · hcp ${r.hcp}` : ""}</span>`, rowAttr: r => tipAttr(`<div class="tip-hole">${holePh(pick, r.hole, "tip")}<div><b>Hole ${r.hole}</b> · par ${r.par}${r.yards ? ` · ${r.yards} yds` : ""}<br>${r.over >= 0 ? "+" : ""}${fmt(r.over, 2)} avg over par · ${r.hs.length} played</div></div>`) })}</div>`)}
     ${card("The holes from above", "Each hole's satellite view with how these rounds played it: average over par and the spread of results. Click a hole to open it in Hole preview.", `<div class="hgallery">${holeRows.map(r => holeTile(pick, r)).join("")}</div>`)}
     <div class="two">
       ${card("Hole difficulty", "Average strokes over par on each hole, hardest first.", hbars(ranked.map(r => ({ label: `#${r.hole} (par ${r.par})`, v: Math.max(0, r.over), note: `+${fmt(r.over, 2)}`, color: r.over > 1.2 ? COLORS.double : r.over > .8 ? COLORS.bogey : "#7f9c8a" }))))}
@@ -240,7 +240,7 @@ function holesView() {
     ${card("Easiest holes we play", "Where these rounds score best against par (8+ times played).", gal(easiest))}
     <div class="two">${card("By hole number", "Results on holes 1–18 across every course.", heatTable(byNumber, RESULTS, (r, k) => r.c[k], { first: "Hole" }))}
       ${card("By hole handicap", "Average over par by the hole's handicap (1 = hardest on the card). Is the card right?", hbars(byHcp.map(r => ({ label: `Hcp ${r.label}`, v: Math.max(0, r.over), note: `+${fmt(r.over, 2)} · ${r.hs.length}` }))))}</div>
-    ${card("Best holes", `Every eagle and birdie for these filters (${great.length}). Fairway/green marks shown where tracked.`, `<div class="scroll"><table class="data"><thead><tr><th>Result</th><th class="n">Score</th><th>Golfer</th><th>Date</th><th>Course</th><th class="n">Hole</th><th class="n">Par</th><th class="n">Yds</th><th class="n">Hcp</th><th>Tees</th><th>F/G</th></tr></thead><tbody>${great.slice(0, 800).map(h => `<tr class="clickable" data-round="${h.round.id}"><td><span class="pill r-${resultName(h.diff)}">${resultName(h.diff)}</span></td><td class="n">${h.score}</td><td>${esc(h.round.player)}</td><td class="d">${fmtDate(h.round.date)}</td><td>${esc(h.round.course)}</td><td class="n">${h.hole}</td><td class="n">${h.par}</td><td class="n">${h.yards || ""}</td><td class="n">${h.handicap || ""}</td><td>${esc(h.tees)}</td><td>${h.fir ? "F" : ""}${h.green === "gir" ? "G" : h.green === "sgir" ? "GG" : ""}</td></tr>`).join("")}</tbody></table></div>`)}`;
+    ${card("Best holes", `Every eagle and birdie for these filters (${great.length}). Fairway/green marks shown where tracked.`, `<div class="scroll"><table class="data"><thead><tr><th></th><th>Result</th><th class="n">Score</th><th>Golfer</th><th>Date</th><th>Course</th><th class="n">Hole</th><th class="n">Par</th><th class="n">Yds</th><th class="n">Hcp</th><th>Tees</th><th>F/G</th></tr></thead><tbody>${great.slice(0, 800).map(h => `<tr class="clickable" data-round="${h.round.id}"><td class="ph">${holePh(h.round.course, h.hole, "mini")}</td><td><span class="pill r-${resultName(h.diff)}">${resultName(h.diff)}</span></td><td class="n">${h.score}</td><td>${esc(h.round.player)}</td><td class="d">${fmtDate(h.round.date)}</td><td>${esc(h.round.course)}</td><td class="n">${h.hole}</td><td class="n">${h.par}</td><td class="n">${h.yards || ""}</td><td class="n">${h.handicap || ""}</td><td>${esc(h.tees)}</td><td>${h.fir ? "F" : ""}${h.green === "gir" ? "G" : h.green === "sgir" ? "GG" : ""}</td></tr>`).join("")}</tbody></table></div>`)}`;
 }
 
 function yearsView() {
@@ -354,9 +354,18 @@ function trophiesView() {
   setTimeout(fillWeather, 0);
   return `${upcoming}${card("Champions", "Majors won.", hbars([...wins].sort((a, b) => b[1] - a[1]).map(([p, n]) => ({ label: p, v: n }))))}
     <div class="trophies">${majors.map(m => { const loc = majorLoc(m.complex); return `<article class="trophy"><div class="muted">${fmtDate(m.date)} · ${esc(m.complex || "Course TBD")}</div><h3>${esc(m.major)}</h3>
-      <div class="champ">🏆 <b>${esc(m.champion || "Winner not entered yet")}</b></div>${pokerHand(m)}
+      <div class="champ">🏆 <b>${esc(m.champion || "Winner not entered yet")}</b></div>${pokerHand(m)}${shotOfDay(m)}
       ${m.wx ? `<div class="wx">${wxHtml(m.wx)}</div>` : loc ? `<div class="wx" data-wx="${m.date}|${loc.lat}|${loc.lon}"><span class="muted">Weather…</span></div>` : ""}
       <dl>${keys.filter(k => m[k]).map(k => `<dt>${esc(k)}</dt><dd>${esc(m[k])}</dd>`).join("")}</dl></article>`; }).join("")}</div>`;
+}
+// The best hole anyone in the group made at a major, with its picture.
+function shotOfDay(m) {
+  const cx = String(m.complex || "").toLowerCase(); if (!cx) return "";
+  const hs = D.rounds.filter(r => r.date === m.date && complexOf(r.course).toLowerCase() === cx).flatMap(r => r.holes.map(h => ({ ...h, r }))).filter(h => h.diff < 0);
+  if (!hs.length) return "";
+  const best = Math.min(...hs.map(h => h.diff)), top = hs.filter(h => h.diff === best);
+  const h = top[0], who = [...new Set(top.map(x => `${x.r.player} on ${x.hole}`))];
+  return `<a class="shot" href="${tourLink(h.r.course, h.hole)}" title="Open hole ${h.hole} in Hole preview">${holePh(h.r.course, h.hole, "mini")}<span><small class="muted">Shot of the day</small><br><b>${LABEL[resultName(best)].replace("+", "")}</b> · ${esc(who.slice(0, 3).join(", "))}${who.length > 3 ? ` +${who.length - 3} more` : ""}</span></a>`;
 }
 // Coordinates for a major's course: a course in that complex, else one whose name starts with it, else Richmond.
 function majorLoc(complex) {
