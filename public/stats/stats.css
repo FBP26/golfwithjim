@@ -91,3 +91,22 @@ table.data.sortable thead th[aria-sort="ascending"]::after { content: " ▲"; fo
 table.data.sortable thead th[aria-sort="descending"]::after { content: " ▼"; font-size: 10px; }
 
 .noclip .scroll { max-height: none; }
+
+/* satellite hole pictures */
+.hphoto { position: relative; overflow: hidden; background: #1d2b22; border-radius: 8px; width: 100%; aspect-ratio: 2 / 3; }
+.hphoto.small { aspect-ratio: 2 / 3; border-radius: 6px; }
+.hphoto.hp-none::after { content: "no map yet"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 11px; }
+.hp-rot { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.hp-rot img { position: absolute; width: 256px; height: 256px; max-width: none; }
+.hp-rot svg { position: absolute; left: 0; top: 0; }
+.hgallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; }
+.htile { display: flex; flex-direction: column; gap: 4px; color: inherit; text-decoration: none; border-radius: 10px; padding: 6px; background: var(--card); border: 1px solid var(--line); }
+.htile:hover { border-color: var(--accent, #3fb26b); }
+.ht-cap { font-size: 14px; } .ht-cap span { color: var(--muted); }
+.ht-stat { font-size: 13px; } .ht-course { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ht-bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; }
+.ht-bar i { display: block; }
+.rstrip { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; margin: 10px 0 4px; max-width: 760px; }
+.rs-hole { position: relative; display: block; color: inherit; }
+.rs-n { position: absolute; left: 4px; top: 3px; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
+.rs-s { position: absolute; right: 4px; bottom: 4px; min-width: 22px; text-align: center; padding: 1px 4px; border-radius: 5px; font-weight: 800; font-size: 13px; }

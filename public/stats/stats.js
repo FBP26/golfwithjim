@@ -192,7 +192,7 @@ document.addEventListener("click", e => {
   const row = e.target.closest("tr[data-round]"); if (!row) return;
   if (row.nextElementSibling?.classList.contains("expand")) { row.nextElementSibling.remove(); return; }
   const r = cardById.get(row.dataset.round) || D.rounds.find(x => x.id === row.dataset.round);
-  row.insertAdjacentHTML("afterend", `<tr class="expand"><td colspan="20">${scorecard(r)}</td></tr>`);
+  row.insertAdjacentHTML("afterend", `<tr class="expand"><td colspan="20">${scorecard(r)}${roundStrip(r)}</td></tr>`);
 });
 
 function bestView() {
@@ -219,6 +219,7 @@ function courseView() {
   const dates = cr.slice().sort((a, b) => b.date.localeCompare(a.date));
   return `${card(`${pick}`, `${cr.length} rounds · ${holes.length} holes · ${fmt(avg(holes.map(h => h.diff)), 2)} over par per hole · FIR ${pct(acc.fir, acc.firN)} · GIR ${pct(acc.gir, acc.girN)}${acc.sgir ? ` · ${acc.sgir} super greens` : ""}. Pick a course in the Course filter above.`,
       `<div class="noclip">${heatTable(holeRows, RESULTS, (r, k) => r.c[k], { first: "Hole · par · yds", firstCells: r => `<b>${r.hole}</b> <span class="muted">par ${r.par}${r.yards ? ` · ${r.yards}` : ""}${r.hcp ? ` · hcp ${r.hcp}` : ""}</span>` })}</div>`)}
+    ${card("The holes from above", "Each hole's satellite view with how these rounds played it: average over par and the spread of results. Click a hole to open it in Hole preview.", `<div class="hgallery">${holeRows.map(r => holeTile(pick, r)).join("")}</div>`)}
     <div class="two">
       ${card("Hole difficulty", "Average strokes over par on each hole, hardest first.", hbars(ranked.map(r => ({ label: `#${r.hole} (par ${r.par})`, v: Math.max(0, r.over), note: `+${fmt(r.over, 2)}`, color: r.over > 1.2 ? COLORS.double : r.over > .8 ? COLORS.bogey : "#7f9c8a" }))))}
       ${card("Who plays it best", "Lowest strokes over par per hole here (2+ rounds).", `<table class="data"><thead><tr><th>Golfer</th><th class="n">Rounds</th><th class="n">Over/hole</th><th class="n">Best 18</th></tr></thead><tbody>${who.map(w => `<tr><td>${esc(w.p)}</td><td class="n">${w.n}</td><td class="n">${fmt(w.over, 2)}</td><td class="n">${Number.isFinite(w.best) ? w.best : "–"}</td></tr>`).join("")}</tbody></table>`)}
@@ -231,7 +232,13 @@ function holesView() {
   const byNumber = Array.from({ length: 18 }, (_, i) => ({ label: i + 1, c: resultCounts(holes.filter(h => h.hole === i + 1 && !h.condition)) }));
   const byHcp = Array.from({ length: 18 }, (_, i) => { const hs = holes.filter(h => h.handicap === i + 1 && !h.condition); return { label: `${i + 1}`, hs, over: avg(hs.map(h => h.diff)), c: resultCounts(hs) }; }).filter(x => x.hs.length);
   const great = holes.filter(h => h.diff < 0).sort((a, b) => a.diff - b.diff || b.round.date.localeCompare(a.round.date));
-  return `<div class="two">${card("By hole number", "Results on holes 1–18 across every course.", heatTable(byNumber, RESULTS, (r, k) => r.c[k], { first: "Hole" }))}
+  const spots = new Map(); for (const h of holes) { if (h.condition) continue; const k = `${h.round.course}|${h.hole}`; if (!spots.has(k)) spots.set(k, []); spots.get(k).push(h); }
+  const spotRows = [...spots].filter(([, hs]) => hs.length >= 8).map(([k, hs]) => { const [course, n] = k.split("|"); return { course, hole: Number(n), par: Math.round(avg(hs.map(h => h.par))), yards: hs[0].yards, hs, over: avg(hs.map(h => h.diff)), c: resultCounts(hs) }; });
+  const hardest = spotRows.slice().sort((a, b) => b.over - a.over).slice(0, 8), easiest = spotRows.slice().sort((a, b) => a.over - b.over).slice(0, 8);
+  const gal = rows => `<div class="hgallery">${rows.map(r => holeTile(r.course, r, `<div class="ht-course">${esc(r.course)}</div>`)).join("")}</div>`;
+  return `${card("Toughest holes we play", "The specific holes with the highest average over par for these filters (8+ times played).", gal(hardest))}
+    ${card("Easiest holes we play", "Where these rounds score best against par (8+ times played).", gal(easiest))}
+    <div class="two">${card("By hole number", "Results on holes 1–18 across every course.", heatTable(byNumber, RESULTS, (r, k) => r.c[k], { first: "Hole" }))}
       ${card("By hole handicap", "Average over par by the hole's handicap (1 = hardest on the card). Is the card right?", hbars(byHcp.map(r => ({ label: `Hcp ${r.label}`, v: Math.max(0, r.over), note: `+${fmt(r.over, 2)} · ${r.hs.length}` }))))}</div>
     ${card("Best holes", `Every eagle and birdie for these filters (${great.length}). Fairway/green marks shown where tracked.`, `<div class="scroll"><table class="data"><thead><tr><th>Result</th><th class="n">Score</th><th>Golfer</th><th>Date</th><th>Course</th><th class="n">Hole</th><th class="n">Par</th><th class="n">Yds</th><th class="n">Hcp</th><th>Tees</th><th>F/G</th></tr></thead><tbody>${great.slice(0, 800).map(h => `<tr class="clickable" data-round="${h.round.id}"><td><span class="pill r-${resultName(h.diff)}">${resultName(h.diff)}</span></td><td class="n">${h.score}</td><td>${esc(h.round.player)}</td><td class="d">${fmtDate(h.round.date)}</td><td>${esc(h.round.course)}</td><td class="n">${h.hole}</td><td class="n">${h.par}</td><td class="n">${h.yards || ""}</td><td class="n">${h.handicap || ""}</td><td>${esc(h.tees)}</td><td>${h.fir ? "F" : ""}${h.green === "gir" ? "G" : h.green === "sgir" ? "GG" : ""}</td></tr>`).join("")}</tbody></table></div>`)}`;
 }
@@ -521,3 +528,55 @@ addEventListener("hashchange", () => { readHash(); if (D) { fillFilters(); rende
     $("#data-note").textContent = `${D.rounds.length.toLocaleString()} rounds · ${D.holes.length.toLocaleString()} holes · ${D.players.length} golfers · latest round ${last ? fmtDate(last) : "–"}${D.offline ? " · offline copy" : ""}`;
   } catch { if (!D) $("#view").innerHTML = `<p class="notice warn">Couldn't load the golf database. Check your connection and refresh.</p>`; }
 })();
+
+// ---------- satellite hole pictures (the same maps as the Hole preview page) ----------
+// Holes render as <div class="hphoto" data-c="course" data-h="n"> placeholders; fillPhotos() draws them once the course's map file loads.
+let holeIndexP = null;
+const holeIndex = () => holeIndexP ||= fetch("holes/index.json", { cache: "no-cache" }).then(r => r.json()).then(a => new Set(a)).catch(() => new Set());
+const geoP = new Map();
+const holeGeo = course => { if (!geoP.has(course)) geoP.set(course, holeIndex().then(ix => ix.has(course) ? fetch(`holes/${course.replace(/[^a-z0-9]+/gi, "_")}.json`, { cache: "no-cache" }).then(r => r.json()) : null).catch(() => null)); return geoP.get(course); };
+const tourLink = (course, n) => `tour.html#${new URLSearchParams({ c: course, h: n })}`;
+const holePh = (course, n, cls = "") => `<div class="hphoto ${cls}" data-c="${esc(course)}" data-h="${n}"></div>`;
+function photoHTML(line, w, h) {
+  const R = Math.PI / 180, merc = (p, z) => { const s = 256 * 2 ** z; return [(p[1] + 180) / 360 * s, (1 - Math.log(Math.tan(p[0] * R) + 1 / Math.cos(p[0] * R)) / Math.PI) / 2 * s]; };
+  const tee = line[0], green = line.at(-1), lat = (tee[0] + green[0]) / 2;
+  let len = 0; for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i]; len += Math.hypot((b[1] - a[1]) * 111320 * Math.cos(a[0] * R), (b[0] - a[0]) * 110540); }
+  const [dx, dy] = [(green[1] - tee[1]) * Math.cos(lat * R), green[0] - tee[0]];
+  const brg = Math.atan2(dx, dy) / R;
+  const zf = Math.min(18.5, Math.log2(156543.03 * Math.cos(lat * R) * h * 0.8 / Math.max(len, 60)));
+  const z = Math.min(17, Math.floor(zf)), s = 2 ** (zf - z);
+  const px = line.map(p => merc(p, z)), cx = (Math.min(...px.map(p => p[0])) + Math.max(...px.map(p => p[0]))) / 2, cy = (Math.min(...px.map(p => p[1])) + Math.max(...px.map(p => p[1]))) / 2;
+  const r = Math.hypot(w, h) / 2 / s + 8;
+  let tiles = "";
+  for (let tx = Math.floor((cx - r) / 256); tx <= Math.floor((cx + r) / 256); tx++) for (let ty = Math.floor((cy - r) / 256); ty <= Math.floor((cy + r) / 256); ty++)
+    tiles += `<img loading="lazy" alt="" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}" style="left:${tx * 256 - cx}px;top:${ty * 256 - cy}px">`;
+  const pts = px.map(p => `${(p[0] - cx).toFixed(1)},${(p[1] - cy).toFixed(1)}`).join(" "), [gx, gy] = [px.at(-1)[0] - cx, px.at(-1)[1] - cy], [tx0, ty0] = [px[0][0] - cx, px[0][1] - cy];
+  return `<div class="hp-rot" style="transform:translate(${w / 2}px,${h / 2}px) rotate(${-brg}deg) scale(${s})">${tiles}<svg width="1" height="1" style="overflow:visible"><polyline points="${pts}" fill="none" stroke="#fff" stroke-width="${2.2 / s}" stroke-dasharray="${5 / s} ${4 / s}" opacity=".9"/><circle cx="${tx0}" cy="${ty0}" r="${3.5 / s}" fill="#4f9dff" stroke="#fff" stroke-width="${1 / s}"/><circle cx="${gx}" cy="${gy}" r="${4 / s}" fill="#f2d33c" stroke="#111" stroke-width="${1 / s}"/></svg></div>`;
+}
+async function fillPhotos(root = document) {
+  for (const el of root.querySelectorAll(".hphoto:not([data-done])")) {
+    el.dataset.done = "1";
+    holeGeo(el.dataset.c).then(g => {
+      const n = Number(el.dataset.h), gh = g?.holes?.find(x => x.n === n) || (n > 9 ? g?.holes?.find(x => x.n === n - 9) : null);
+      if (!gh?.line?.length) { el.classList.add("hp-none"); return; }
+      const w = el.clientWidth || 120, h = el.clientHeight || 180;
+      el.innerHTML = photoHTML(gh.line, w, h);
+    });
+  }
+}
+new MutationObserver(() => fillPhotos()).observe(document.body, { childList: true, subtree: true });
+
+// One card per hole: picture, par and yards, then how the group plays it.
+function holeTile(course, row, extra = "") {
+  const c = row.c, n = row.hs.length || 1, seg = k => c[k] ? `<i class="r-${k}" style="flex:${c[k]}" title="${LABEL[k]} ${c[k]}"></i>` : "";
+  return `<a class="htile" href="${tourLink(course, row.hole)}" title="Open hole ${row.hole} in Hole preview">
+    ${holePh(course, row.hole)}
+    <div class="ht-cap"><b>${row.hole}</b> <span>par ${row.par}${row.yards ? ` · ${row.yards}` : ""}</span></div>
+    <div class="ht-stat"><b>${row.over >= 0 ? "+" : ""}${fmt(row.over, 2)}</b> <span class="muted">avg · ${n} played</span></div>
+    <div class="ht-bar">${RESULTS.map(seg).join("")}</div>${extra}</a>`;
+}
+// The round as 18 pictures with the score on each.
+function roundStrip(r) {
+  if (r.pieces) return r.pieces.map(p => roundStrip(p)).join("");
+  return `<div class="rstrip">${r.holes.map(h => `<a class="rs-hole" href="${tourLink(r.course, h.hole)}" title="Hole ${h.hole} · par ${h.par}${h.yards ? ` · ${h.yards} yds` : ""}">${holePh(r.course, h.hole, "small")}<span class="rs-n">${h.hole}</span><span class="rs-s r-${resultName(h.diff)}">${h.score}</span></a>`).join("")}</div>`;
+}
