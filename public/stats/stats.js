@@ -160,7 +160,11 @@ function overview() {
       ${card("After the fairway and green", "Each tee shot and approach combination, split by how the hole ended. The number on the right is how many holes. Par 4s and 5s with tracking only.", fl)}
       ${state.player ? card(`${esc(state.player)}'s best holes`, "The 100 holes with the most good scores: most birdies and eagles first, then most pars, then most bogeys. Click a picture for a closer look.", bestHolesFor(holes)) : card("Most birdied holes", "Holes with the most birdies or better.", birdied)}
     </div>
-    ${card("From tee to finish", "Follow every tracked par 4 and 5 from the tee shot to the approach to the result. Band width = number of holes; hover a band for the count.", flowSankey(holes))}`;
+    ${card("From tee to finish", "Follow every tracked par 4 and 5 from the tee shot to the approach to the result. Band width = number of holes. Click a bar or band for its totals.", flowSankey(holes))}
+    <div class="two">
+      ${card("Par 3s: after the tee shot", "Green hit or missed off the tee, split by how the hole ended. The number on the right is how many holes.", flow(holes, true))}
+      ${card("Par 3s: from tee to finish", "Every tracked par 3 from the tee shot to the result. Click a bar or band for its totals.", flowSankey(holes, true))}
+    </div>`;
 }
 const kpi = (v, l) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
 // After the fairway and green: tracked par 4s and 5s, grouped by tee shot and approach.
@@ -169,34 +173,48 @@ const flowOut = h => h.diff < 0 ? "good" : h.diff === 0 ? "par" : h.diff === 1 ?
 const FLOW_TEE = [["fw", "Fairway hit"], ["nofw", "Fairway missed"]], FLOW_APP = [["sg", "Super green"], ["g", "Green in reg"], ["miss", "Missed green"]];
 const flowTee = h => h.fir ? "fw" : "nofw", flowApp = h => h.green === "sgir" ? "sg" : h.green === "gir" ? "g" : "miss";
 const flowTracked = holes => holes.filter(h => h.fir != null && h.green != null && h.par > 3 && !h.condition);
+const flowTracked3 = holes => holes.filter(h => h.green != null && h.par === 3 && !h.condition);
+const FLOW_APP3 = [["g", "Green hit"], ["miss", "Missed green"]];
 const flowKey = `<div class="keyrow">${FLOW_OUT.map(([, l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`;
 const pctR = (a, b) => b ? `${Math.round(100 * a / b)}%` : "–";
-function flow(holes) {
-  const hs = flowTracked(holes);
-  if (!hs.length) return `<p class="muted">No tracked fairways and greens for these filters (tracking started Oct 2020).</p>`;
-  return FLOW_TEE.flatMap(([t]) => FLOW_APP.map(([a, al]) => [`${t === "fw" ? "Fairway" : "Missed fairway"} → ${al}`, hs.filter(h => flowTee(h) === t && flowApp(h) === a)])).map(([l, g]) => {
+function flow(holes, par3 = false) {
+  const hs = par3 ? flowTracked3(holes) : flowTracked(holes);
+  if (!hs.length) return `<p class="muted">No tracked ${par3 ? "par-3 greens" : "fairways and greens"} for these filters (tracking started Oct 2020).</p>`;
+  const rows = par3 ? FLOW_APP3.map(([a, al]) => [al, hs.filter(h => flowApp(h) === a)]) : FLOW_TEE.flatMap(([t]) => FLOW_APP.map(([a, al]) => [`${t === "fw" ? "Fairway" : "Missed fairway"} → ${al}`, hs.filter(h => flowTee(h) === t && flowApp(h) === a)]));
+  return rows.map(([l, g]) => {
     const c = Object.fromEntries(FLOW_OUT.map(([k]) => [k, g.filter(h => flowOut(h) === k).length]));
     return `<div class="sb-row"><span>${l}</span><div class="sb">${FLOW_OUT.map(([k, kl, col]) => c[k] ? `<span style="flex:${c[k]};background:${col}" title="${kl}: ${c[k]} of ${g.length}">${c[k] / g.length >= .09 ? pctR(c[k], g.length) : ""}</span>` : "").join("")}</div><span class="n">${g.length}</span></div>`;
   }).join("") + flowKey;
 }
-// Sankey: tee shot → approach → result; band width = number of holes.
-function flowSankey(holes) {
-  const hs = flowTracked(holes);
-  if (!hs.length) return `<p class="muted">No tracked fairways and greens for these filters.</p>`;
-  const W = 900, H = 340, nodeW = 14, gap = 14, cols = [20, 430, 866];
-  const keys = [flowTee, flowApp, flowOut], levels = [FLOW_TEE.map(([k, l]) => ({ k, l })), FLOW_APP.map(([k, l]) => ({ k, l })), FLOW_OUT.map(([k, l, c]) => ({ k, l, c }))];
-  const tot = hs.length, scale = (H - gap * 3) / tot;
-  levels.forEach((lv, i) => { let y = 0; for (const n of lv) { n.n = hs.filter(h => keys[i](h) === n.k).length; n.h = Math.max(2, n.n * scale); n.y = y; n.x = cols[i]; n.inY = n.outY = y; y += n.h + gap; } });
+// Sankey: tee shot → approach → result (par 4s/5s), or tee shot → result (par 3s). Band width = number of holes.
+// Click a bar or band for its totals.
+const skInfo = new Map(); let skN = 0;
+function flowSankey(holes, par3 = false) {
+  const hs = par3 ? flowTracked3(holes) : flowTracked(holes);
+  if (!hs.length) return `<p class="muted">No tracked ${par3 ? "par-3 greens" : "fairways and greens"} for these filters.</p>`;
+  const W = par3 ? 560 : 900, H = 340, nodeW = 14, gap = 14;
   const teeCol = { fw: "#3d8f5f", nofw: "#9a8a5a" }, appCol = { sg: "#c9a227", g: "#4f9dff", miss: "#7a7f86" };
+  const stages = par3
+    ? [{ key: flowApp, items: FLOW_APP3, col: k => appCol[k], name: "Tee shot" }, { key: flowOut, items: FLOW_OUT, col: (k, c) => c, name: "Result" }]
+    : [{ key: flowTee, items: FLOW_TEE, col: k => teeCol[k], name: "Tee shot" }, { key: flowApp, items: FLOW_APP, col: k => appCol[k], name: "Approach" }, { key: flowOut, items: FLOW_OUT, col: (k, c) => c, name: "Result" }];
+  const xs = stages.map((_, i) => 20 + i * (W - 20 - 34) / (stages.length - 1));
+  const tot = hs.length, scale = (H - gap * 3) / tot;
+  const levels = stages.map((st, i) => { let y = 0; return st.items.map(([k, l, c]) => { const g = hs.filter(h => st.key(h) === k), n = { k, l, c: st.col(k, c), hs: g, n: g.length, x: xs[i], y }; n.h = Math.max(2, n.n * scale); n.inY = n.outY = y; y += n.h + gap; return n; }); });
   const links = [];
-  for (const a of levels[0]) for (const b of levels[1]) { const n = hs.filter(h => flowTee(h) === a.k && flowApp(h) === b.k).length; if (n) links.push({ a, b, n, c: teeCol[a.k] }); }
-  for (const a of levels[1]) for (const b of levels[2]) { const n = hs.filter(h => flowApp(h) === a.k && flowOut(h) === b.k).length; if (n) links.push({ a, b, n, c: appCol[a.k] }); }
+  for (let i = 0; i + 1 < levels.length; i++) for (const a of levels[i]) for (const b of levels[i + 1]) { const g = a.hs.filter(h => stages[i + 1].key(h) === b.k); if (g.length) links.push({ a, b, hs: g, n: g.length, c: a.c }); }
+  const split = (g, st) => st.items.map(([k, l]) => [l, g.filter(h => st.key(h) === k).length]).filter(([, n]) => n).map(([l, n]) => `${l} <b>${n.toLocaleString()}</b> <span class="muted">(${pctR(n, g.length)})</span>`).join(" · ");
+  const vsPar = g => { const v = avg(g.map(h => h.diff)); return `${v >= 0 ? "+" : ""}${fmt(v, 2)} avg vs par`; };
+  const id = html => { const k = `sk${skN++}`; skInfo.set(k, html); return `data-ski="${k}"`; };
+  const nodeInfo = (n, i) => `<b>${n.l}</b>: ${n.n.toLocaleString()} holes (${pctR(n.n, tot)} of all) · ${vsPar(n.hs)}${i > 0 ? `<br>Came from: ${split(n.hs, stages[i - 1])}` : ""}${i < stages.length - 1 ? `<br>${i === stages.length - 2 ? "Ended as" : "Then"}: ${split(n.hs, stages[i + 1])}` : ""}`;
   const paths = links.map(L => { const w = L.n * scale, y0 = L.a.outY + w / 2, y1 = L.b.inY + w / 2; L.a.outY += w; L.b.inY += w; const x0 = L.a.x + nodeW, x1 = L.b.x, mx = (x0 + x1) / 2;
-    return `<path d="M${x0},${y0} C${mx},${y0} ${mx},${y1} ${x1},${y1}" stroke="${L.c}" stroke-width="${Math.max(1, w)}" fill="none" opacity=".45"><title>${L.a.l} → ${L.b.l}: ${L.n} (${pctR(L.n, L.a.n)} of ${L.a.l.toLowerCase()})</title></path>`; }).join("");
-  const nodes = levels.flatMap((lv, i) => lv.map(n => { const x = i === 2 ? n.x - 6 : n.x + nodeW + 6, anc = i === 2 ? "end" : "start", mid = n.y + n.h / 2, small = n.h < 26;
-    return `<rect x="${n.x}" y="${n.y}" width="${nodeW}" height="${n.h}" rx="3" fill="${i === 0 ? teeCol[n.k] : i === 1 ? appCol[n.k] : n.c}"/><text x="${x}" y="${mid}" dy="${small ? 4 : -2}" text-anchor="${anc}">${n.l}${small ? ` <tspan class="sub">${n.n} · ${pctR(n.n, tot)}</tspan>` : ""}</text>${small ? "" : `<text class="sub" x="${x}" y="${mid}" dy="13" text-anchor="${anc}">${n.n} · ${pctR(n.n, tot)}</text>`}`; })).join("");
-  return `<svg class="sk" viewBox="0 -18 ${W} ${H + 26}" width="100%" style="max-height:480px" role="img" aria-label="Tee shot to approach to result">${paths}${nodes}</svg>`;
+    return `<path ${id(`<b>${L.a.l} → ${L.b.l}</b>: ${L.n.toLocaleString()} holes · ${pctR(L.n, L.a.n)} of ${L.a.l.toLowerCase()} · ${pctR(L.n, L.b.n)} of ${L.b.l.toLowerCase()} · ${vsPar(L.hs)}`)} d="M${x0},${y0} C${mx},${y0} ${mx},${y1} ${x1},${y1}" stroke="${L.c}" stroke-width="${Math.max(1, w)}" fill="none" opacity=".45"><title>${L.a.l} → ${L.b.l}: ${L.n}</title></path>`; }).join("");
+  const last = stages.length - 1;
+  const nodes = levels.flatMap((lv, i) => lv.map(n => { const x = i === last ? n.x - 6 : n.x + nodeW + 6, anc = i === last ? "end" : "start", mid = n.y + n.h / 2, small = n.h < 26, attr = id(nodeInfo(n, i));
+    return `<rect ${attr} x="${n.x}" y="${n.y}" width="${nodeW}" height="${n.h}" rx="3" fill="${n.c}"/><text ${attr} x="${x}" y="${mid}" dy="${small ? 4 : -2}" text-anchor="${anc}">${n.l}${small ? ` <tspan class="sub">${n.n} · ${pctR(n.n, tot)}</tspan>` : ""}</text>${small ? "" : `<text ${attr} class="sub" x="${x}" y="${mid}" dy="13" text-anchor="${anc}">${n.n} · ${pctR(n.n, tot)}</text>`}`; })).join("");
+  return `<div class="sk-wrap"><svg class="sk" viewBox="0 -18 ${W} ${H + 26}" width="100%" style="max-height:480px" role="img" aria-label="Tee shot to result">${paths}${nodes}</svg><div class="sk-detail muted">Click a bar or band for its totals.</div></div>`;
 }
+document.addEventListener("click", e => { const t = e.target.closest("[data-ski]"); if (!t) return; const w = t.closest(".sk-wrap"); w.querySelectorAll(".sk-on").forEach(x => x.classList.remove("sk-on"));
+  w.querySelectorAll(`[data-ski="${t.dataset.ski}"]`).forEach(x => x.classList.add("sk-on")); const d = w.querySelector(".sk-detail"); d.classList.remove("muted"); d.innerHTML = skInfo.get(t.dataset.ski) || ""; });
 function bestHolesFor(holes) {
   const m = new Map();
   for (const h of holes) { if (h.condition) continue; const k = `${h.round.course}|${h.hole}`; if (!m.has(k)) m.set(k, []); m.get(k).push(h); }
@@ -622,7 +640,7 @@ function roundStrip(r) {
 }
 
 function render() {
-  tipStore.clear(); tipN = 0;
+  tipStore.clear(); tipN = 0; skInfo.clear(); skN = 0;
   document.querySelectorAll(".view-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === state.view)));
   const fn = { overview, rounds: roundsView, best: bestView, course: courseView, holes: holesView, years: yearsView, golfers: golfersView, map: mapView, trophies: trophiesView, handicaps: handicapsView }[state.view] || overview;
   $("#view").innerHTML = fn();
