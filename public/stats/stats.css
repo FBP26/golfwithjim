@@ -134,33 +134,25 @@ body.hp-open { overflow: hidden; }
 .kp3 { display: flex; gap: 18px; flex-wrap: wrap; } .kp3 div { display: flex; flex-direction: column; } .kp3 b { font-size: 22px; } .kp3 span { color: var(--muted); font-size: 12px; }
 .ht-bar.big { height: 12px; border-radius: 6px; }
 .hp-counts { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; } .hp-counts i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
-.hp-recent { display: flex; flex-wrap: wrap; gap: 5px; } .hp-recent span { min-width: 28px; text-align: center; padding: 3px 6px; border-radius: 6px; font-weight: 700; }
 .blist { margin: 0; padding-left: 18px; }
 .hp-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; }
 @media (max-width: 700px) { .hp-box { flex-direction: column; } .hp-pic { width: 100%; } .hphoto.big { height: 52vh; } }
 
-.hp-recent > div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.hp-recent small { font-size: 10.5px; color: var(--muted); }
-.hp-recent > div:first-child > span:first-child { outline: 2px solid var(--ink); outline-offset: 1px; }
 
-.fg { display: inline-flex; gap: 2px; font-style: normal; }
-.fg i { font-style: normal; font-size: 10px; font-weight: 800; padding: 0 3px; border-radius: 3px; line-height: 14px; }
-.fg .fg-hit { background: #3d6b50; color: #fff; } .fg .fg-hit.sg { background: #c9a227; color: #111; }
-.fg .fg-miss { color: var(--muted); opacity: .45; text-decoration: line-through; }
-.hp-recent > div { min-width: 34px; }
 
-.fg { display: flex; justify-content: space-between; gap: 4px; min-width: 40px; min-height: 14px; }
 .blist .fg { display: inline-flex; min-width: 0; vertical-align: 1px; }
-.fg i { font-style: normal; font-size: 10px; font-weight: 800; padding: 0 3px; border-radius: 3px; line-height: 14px; background: #3d6b50; color: #fff; }
-.fg i.sg { background: #c9a227; color: #111; }
-.hp-recent > div { min-width: 48px; }
 
-/* recent scores: score box, then F | G under it (half width each), then the date — tight */
-.hp-recent { gap: 8px 6px; }
-.hp-recent > div { min-width: 0; width: 46px; gap: 1px; }
-.hp-recent > div > span[class^="r-"] { width: 100%; box-sizing: border-box; outline: none !important; }
-.hp-recent .fg { width: 100%; min-width: 0; gap: 2px; display: grid; grid-template-columns: 1fr 1fr; min-height: 14px; }
-.hp-recent .fg > span { display: flex; }
-.hp-recent .fg > span:last-child { justify-content: flex-end; }
-.hp-recent .fg i { width: 100%; text-align: center; padding: 0; }
-.hp-recent small { font-size: 10px; line-height: 1.1; white-space: nowrap; }
+
+/* recent scores: date, score box, then F (left half) | G or GG (right half) under the box */
+.hp-recent { display: flex; flex-wrap: wrap; gap: 8px 6px; }
+.hp-recent > div { display: grid; grid-template-columns: 1fr 1fr; width: 46px; gap: 2px; }
+.hp-recent small { grid-column: 1 / -1; text-align: center; font-size: 10px; line-height: 1.1; color: var(--muted); white-space: nowrap; }
+.hp-recent .sc { grid-column: 1 / -1; text-align: center; padding: 3px 0; border-radius: 6px; font-weight: 700; }
+.hp-recent .fg { display: contents; }
+.fg { display: inline-flex; gap: 2px; vertical-align: 1px; }
+.fg i { font-style: normal; font-size: 10px; font-weight: 800; line-height: 14px; text-align: center; border-radius: 3px; padding: 0 3px; color: #fff; }
+.hp-recent .fg i { padding: 0; display: block; }
+.fg .fg-f { background: #3d6b50; }
+.fg .fg-g { background: #2f62c9; }
+.fg .fg-g.sg { background: #c9a227; color: #111; }
+.hp-recent .fg > span { min-height: 14px; }

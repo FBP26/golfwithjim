@@ -559,7 +559,7 @@ function holePopup(course, n) {
       <div class="ht-bar big">${RESULTS.map(seg).join("")}</div>
       <div class="hp-counts">${RESULTS.filter(k => c[k]).map(k => `<span><i class="r-${k}"></i>${LABEL[k]} ${c[k]}</span>`).join("")}</div>
       <div class="kp3">${fir.length ? `<div><b>${pct(fir.filter(h => h.fir).length, fir.length)}</b><span>fairways</span></div>` : ""}${gir.length ? `<div><b>${pct(gir.filter(h => h.green !== "miss").length, gir.length)}</b><span>greens in reg</span></div><div><b>${gir.filter(h => h.green === "sgir").length}</b><span>super greens</span></div>` : ""}</div>
-      <h4>Recent scores</h4><div class="hp-recent">${hs.slice(0, 12).map(h => `<div title="${esc(h.r.player)} · ${fmtDate(h.r.date)}"><small>${Number(h.r.date.slice(5, 7))}/${Number(h.r.date.slice(8, 10))}/${h.r.date.slice(2, 4)}</small><span class="r-${resultName(h.diff)}">${h.score}</span>${fgMarks(h)}</div>`).join("")}</div>
+      <h4>Recent scores</h4><div class="hp-recent">${hs.slice(0, 12).map(h => `<div title="${esc(h.r.player)} · ${fmtDate(h.r.date)}"><small>${Number(h.r.date.slice(5, 7))}/${Number(h.r.date.slice(8, 10))}/${h.r.date.slice(2, 4)}</small><span class="sc r-${resultName(h.diff)}">${h.score}</span>${fgMarks(h)}</div>`).join("")}</div>
       ${great.length ? `<h4>Birdies or better (${great.length})</h4><ul class="blist">${great.slice(0, 8).map(x => `<li><b>${esc(x.r.player)}</b> · ${LABEL[resultName(x.diff)].replace("+", "")} · ${fmtDate(x.r.date)} ${fgMarks(x)}</li>`).join("")}</ul>` : `<p class="muted">No birdies here yet.</p>`}`
       : `<p class="muted">No scores on this hole${state.player ? ` for ${esc(state.player)}` : ""} yet.</p>`}
       <div class="hp-nav"><button type="button" class="btn" data-dir="prev" ${prev ? `data-hpgo="${prev}"` : "disabled"}>← Hole ${prev || ""}</button><button type="button" class="btn" data-dir="next" ${next ? `data-hpgo="${next}"` : "disabled"}>Hole ${next || ""} →</button><a class="btn" href="${tourLink(course, n)}">Open in Hole preview</a></div>
@@ -568,8 +568,8 @@ function holePopup(course, n) {
 }
 // Fairway / green marks for one hole, shown only when hit: F on the left, G (or GG for a super green) on the right.
 const fgMarks = h => {
-  const f = h.par > 3 && h.fir ? `<i class="fg-f">F</i>` : "", g = h.green === "sgir" ? `<i class="fg-g sg">GG</i>` : h.green === "gir" ? `<i class="fg-g">G</i>` : "";
-  return `<span class="fg"><span>${f}</span><span>${g}</span></span>`;
+  const f = h.par > 3 && h.fir ? `<i class="fg-f">F</i>` : "<span></span>", g = h.green === "sgir" ? `<i class="fg-g sg">GG</i>` : h.green === "gir" ? `<i class="fg-g">G</i>` : "<span></span>";
+  return `<span class="fg">${f}${g}</span>`;
 };
 const closeHolePop = () => { const el = document.querySelector("#holepop"); if (el) { el.hidden = true; el.innerHTML = ""; } document.body.classList.remove("hp-open"); popHole = null; };
 document.addEventListener("click", e => {
