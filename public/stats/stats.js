@@ -195,7 +195,7 @@ function flowSankey(holes) {
     return `<path d="M${x0},${y0} C${mx},${y0} ${mx},${y1} ${x1},${y1}" stroke="${L.c}" stroke-width="${Math.max(1, w)}" fill="none" opacity=".45"><title>${L.a.l} → ${L.b.l}: ${L.n} (${pctR(L.n, L.a.n)} of ${L.a.l.toLowerCase()})</title></path>`; }).join("");
   const nodes = levels.flatMap((lv, i) => lv.map(n => { const x = i === 2 ? n.x - 6 : n.x + nodeW + 6, anc = i === 2 ? "end" : "start", mid = n.y + n.h / 2, small = n.h < 26;
     return `<rect x="${n.x}" y="${n.y}" width="${nodeW}" height="${n.h}" rx="3" fill="${i === 0 ? teeCol[n.k] : i === 1 ? appCol[n.k] : n.c}"/><text x="${x}" y="${mid}" dy="${small ? 4 : -2}" text-anchor="${anc}">${n.l}${small ? ` <tspan class="sub">${n.n} · ${pctR(n.n, tot)}</tspan>` : ""}</text>${small ? "" : `<text class="sub" x="${x}" y="${mid}" dy="13" text-anchor="${anc}">${n.n} · ${pctR(n.n, tot)}</text>`}`; })).join("");
-  return `<svg class="sk" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Tee shot to approach to result">${paths}${nodes}</svg>`;
+  return `<svg class="sk" viewBox="0 -18 ${W} ${H + 26}" width="100%" style="max-height:480px" role="img" aria-label="Tee shot to approach to result">${paths}${nodes}</svg>`;
 }
 function bestHolesFor(holes) {
   const m = new Map();
