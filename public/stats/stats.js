@@ -224,16 +224,8 @@ function courseView() {
       ${card("Who plays it best", "Lowest strokes over par per hole here (2+ rounds).", `<table class="data"><thead><tr><th>Golfer</th><th class="n">Rounds</th><th class="n">Over/hole</th><th class="n">Best 18</th></tr></thead><tbody>${who.map(w => `<tr><td>${esc(w.p)}</td><td class="n">${w.n}</td><td class="n">${fmt(w.over, 2)}</td><td class="n">${Number.isFinite(w.best) ? w.best : "–"}</td></tr>`).join("")}</tbody></table>`)}
     </div>
     ${card("Every visit", "Dates and tees played here. Click for the card.", `<div class="scroll" style="max-height:320px"><table class="data"><tbody>${dates.map(r => `<tr class="clickable" data-round="${rid(r)}"><td class="d">${fmtDate(r.date)}</td><td>${esc(r.player)}</td><td>${esc(r.tees)}</td><td class="n">${r.score}${r.count < 18 ? ` (${r.count})` : ""}</td></tr>`).join("")}</tbody></table></div>`)}
-    ${card("Course comparison", "Strokes over par per hole at every course (18+ holes). Easiest first.", `<div class="scroll"><table class="data"><thead><tr><th>Course</th><th class="n">Rounds</th><th class="n">Holes</th><th class="n">Over/hole</th><th class="n">FIR</th><th class="n">GIR</th></tr></thead><tbody>${compare.map(x => `<tr><td>${esc(x.c)}</td><td class="n">${x.rounds}</td><td class="n">${x.n}</td><td class="n">${fmt(x.over, 2)}</td><td class="n">${pct(x.acc.fir, x.acc.firN)}</td><td class="n">${pct(x.acc.gir, x.acc.girN)}</td></tr>`).join("")}</tbody></table></div>`)}
-    ${notebook()}`;
+    ${card("Course comparison", "Strokes over par per hole at every course (18+ holes). Easiest first.", `<div class="scroll"><table class="data"><thead><tr><th>Course</th><th class="n">Rounds</th><th class="n">Holes</th><th class="n">Over/hole</th><th class="n">FIR</th><th class="n">GIR</th></tr></thead><tbody>${compare.map(x => `<tr><td>${esc(x.c)}</td><td class="n">${x.rounds}</td><td class="n">${x.n}</td><td class="n">${fmt(x.over, 2)}</td><td class="n">${pct(x.acc.fir, x.acc.firN)}</td><td class="n">${pct(x.acc.gir, x.acc.girN)}</td></tr>`).join("")}</tbody></table></div>`)}`;
 }
-function notebook() {
-  const rank = D.references?.course_rank || [];
-  if (!rank.length) return "";
-  const cols = Object.keys(rank[0]).filter(k => k);
-  return card("Jim's course notebook", "Jim's course rankings, prices and notes.", `<div class="scroll"><table class="data"><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rank.filter(r => r.course).map(r => `<tr>${cols.map(c => `<td>${/^https?:/.test(r[c] || "") ? `<a href="${esc(r[c])}" target="_blank" rel="noopener">link</a>` : esc(r[c])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
-}
-
 function holesView() {
   const holes = holesOf(filteredRounds());
   const byNumber = Array.from({ length: 18 }, (_, i) => ({ label: i + 1, c: resultCounts(holes.filter(h => h.hole === i + 1 && !h.condition)) }));
