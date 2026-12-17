@@ -142,3 +142,9 @@ body.hp-open { overflow: hidden; }
 .hp-recent > div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .hp-recent small { font-size: 10.5px; color: var(--muted); }
 .hp-recent > div:first-child span { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+.fg { display: inline-flex; gap: 2px; font-style: normal; }
+.fg i { font-style: normal; font-size: 10px; font-weight: 800; padding: 0 3px; border-radius: 3px; line-height: 14px; }
+.fg .fg-hit { background: #3d6b50; color: #fff; } .fg .fg-hit.sg { background: #c9a227; color: #111; }
+.fg .fg-miss { color: var(--muted); opacity: .45; text-decoration: line-through; }
+.hp-recent > div { min-width: 34px; }
