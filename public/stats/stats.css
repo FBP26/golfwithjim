@@ -158,7 +158,7 @@ body.hp-open { overflow: hidden; }
 /* recent scores: score box, then F | G under it (half width each), then the date — tight */
 .hp-recent { gap: 8px 6px; }
 .hp-recent > div { min-width: 0; width: 46px; gap: 1px; }
-.hp-recent > div > span:first-child { width: 100%; box-sizing: border-box; outline: none !important; }
+.hp-recent > div > span[class^="r-"] { width: 100%; box-sizing: border-box; outline: none !important; }
 .hp-recent .fg { width: 100%; min-width: 0; gap: 2px; display: grid; grid-template-columns: 1fr 1fr; min-height: 14px; }
 .hp-recent .fg > span { display: flex; }
 .hp-recent .fg > span:last-child { justify-content: flex-end; }
