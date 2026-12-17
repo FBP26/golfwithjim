@@ -138,3 +138,7 @@ body.hp-open { overflow: hidden; }
 .blist { margin: 0; padding-left: 18px; }
 .hp-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; }
 @media (max-width: 700px) { .hp-box { flex-direction: column; } .hp-pic { width: 100%; } .hphoto.big { height: 52vh; } }
+
+.hp-recent > div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.hp-recent small { font-size: 10.5px; color: var(--muted); }
+.hp-recent > div:first-child span { outline: 2px solid var(--ink); outline-offset: 1px; }
