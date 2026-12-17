@@ -158,7 +158,7 @@ function overview() {
     ${card("Are you improving?", "The same numbers over different stretches. Average and best only count full 18-hole rounds.", `<div class="scroll"><table class="data"><thead><tr><th>Stretch</th><th class="n">Rounds</th><th class="n">Avg 18</th><th class="n">Best 18</th><th class="n">Over par / hole</th><th class="n">FIR</th><th class="n">GIR</th></tr></thead><tbody>${windows}</tbody></table></div>`)}
     <div class="two">
       ${card("After the fairway and green", "What happens next: how often each fairway/green combination ends in birdie, par, bogey or worse. Par 4s and 5s with tracking only.", fl)}
-      ${state.player ? card(`${esc(state.player)}'s best holes`, "The 10 holes with the most good scores: most birdies and eagles first, then most pars, then most bogeys. Click a picture for a closer look.", bestHolesFor(holes)) : card("Most birdied holes", "Holes with the most birdies or better.", birdied)}
+      ${state.player ? card(`${esc(state.player)}'s best holes`, "The 100 holes with the most good scores: most birdies and eagles first, then most pars, then most bogeys. Click a picture for a closer look.", bestHolesFor(holes)) : card("Most birdied holes", "Holes with the most birdies or better.", birdied)}
     </div>`;
 }
 const kpi = (v, l) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
@@ -178,7 +178,7 @@ function bestHolesFor(holes) {
     return { course, hole: Number(n), hs, c, pts: c.birdie + 3 * c.eagle, par: last.par, yards: last.yards || 0, hcp: last.handicap || 99 }; });
   rows.sort((a, b) => (b.c.eagle + b.c.birdie) - (a.c.eagle + a.c.birdie) || b.c.eagle - a.c.eagle || b.c.par - a.c.par || b.c.bogey - a.c.bogey || b.c.double - a.c.double || a.hcp - b.hcp || b.yards - a.yards);
   if (!rows.length) return `<p class="muted">No holes for these filters.</p>`;
-  return `<div class="scroll"><table class="data bestholes"><thead><tr><th></th><th>Hole</th><th class="n">Eagle+</th><th class="n">Birdie</th><th class="n">Par</th><th class="n">Bogey</th><th class="n">Double+</th><th class="n">Played</th></tr></thead><tbody>${rows.slice(0, 10).map(r => `<tr>
+  return `<div class="scroll"><table class="data bestholes"><thead><tr><th></th><th>Hole</th><th class="n">Eagle</th><th class="n">Birdie</th><th class="n">Par</th><th class="n">Bogey</th><th class="n">Double+</th><th class="n">Played</th></tr></thead><tbody>${rows.slice(0, 100).map(r => `<tr>
     <td class="ph"><a href="${tourLink(r.course, r.hole)}">${holePh(r.course, r.hole, "mini")}</a></td>
     <td><b>${esc(r.course)} #${r.hole}</b><br><span class="muted">par ${r.par}${r.yards ? ` · ${r.yards}` : ""}${r.hcp < 99 ? ` · hcp ${r.hcp}` : ""}</span></td>
     <td class="n">${r.c.eagle || ""}</td><td class="n">${r.c.birdie || ""}</td><td class="n">${r.c.par || ""}</td><td class="n">${r.c.bogey || ""}</td><td class="n">${(r.c.double + r.c.triple) || ""}</td><td class="n">${r.hs.length}</td></tr>`).join("")}</tbody></table></div>`;
