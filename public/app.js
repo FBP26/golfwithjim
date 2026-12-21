@@ -259,11 +259,12 @@ function staleCoursesHtml() {
     groups.set(site, g);
   }
   const lines = [...groups].map(([site, g]) => {
-    const names = g.items.map(item => escapeHtml(shortCourseName(item.course))).toSorted((a, b) => a.localeCompare(b)).join(", ");
+    const names = g.items.toSorted((a, b) => shortCourseName(a.course).localeCompare(shortCourseName(b.course)))
+      .map(item => item.url ? `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(shortCourseName(item.course))}</a>` : escapeHtml(shortCourseName(item.course))).join(", ");
     const who = site === "Other" ? `${g.items.length} course${g.items.length === 1 ? "" : "s"}` : `${g.items.length} ${site} course${g.items.length === 1 ? "" : "s"}`;
-    return `<details><summary><b>${who}</b> not updating since ${since(g.oldest)}${site === "GolfNow" ? " (GolfNow is refusing the updater)" : ""}</summary><small>${names}</small></details>`;
+    return `<details><summary><b>${who}</b> hidden: no updates since ${since(g.oldest)}${site === "GolfNow" ? " (GolfNow is blocking the updater)" : ""}</summary><small>Tap a course to check its tee times directly: ${names}</small></details>`;
   }).join("");
-  return `<div class="stale-courses" role="status">${lines}<small>Prices shown for these may be out of date.</small></div>`;
+  return `<div class="stale-courses" role="status">${lines}<small>Their old tee times and prices are left out so nothing out of date shows up.</small></div>`;
 }
 
 function renderResults() {
