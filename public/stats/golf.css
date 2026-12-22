@@ -22,7 +22,7 @@
 body { margin: 0; background: var(--bg); color: var(--ink); -webkit-text-size-adjust: 100%; }
 a { color: var(--brand2); }
 button, input, select, textarea { font: inherit; color: inherit; }
-.top { background: var(--brand); color: var(--on-brand); padding: 12px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; position: sticky; top: 0; z-index: 20; }
+.top { background: var(--brand); color: var(--on-brand); padding: calc(12px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 12px calc(16px + env(safe-area-inset-left, 0px)); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; position: sticky; top: 0; z-index: 20; }
 .top h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
 .top nav { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
 .top nav a { color: var(--on-brand); text-decoration: none; padding: 8px 12px; border-radius: 10px; font-size: 14px; }

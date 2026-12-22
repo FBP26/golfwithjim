@@ -67,6 +67,10 @@ table.data.mini tr.clickable:hover td { background: var(--brand-soft); }
 .tour-right .holes-strip button { min-width: 40px; min-height: 38px; padding: 0 8px; font-size: 14px; }
 @media (min-width: 901px) { .tour-view { aspect-ratio: auto; height: calc(100vh - 150px); min-height: 520px; max-height: none; } }
 @media (max-width: 900px) {
+  /* phone: one column — pickers, then map, then hole details */
+  .tour-main { grid-template-columns: minmax(0, 1fr); }
+  .tour-main > *, .tour-right > * { min-width: 0; }
+  .tour-right .tour-bar label:nth-child(3) { grid-column: auto; }
   .tour-right { display: contents; }
   .tour-right .tour-bar { order: -1; }
   .tour-map-wrap { order: 0; } .tour-side { order: 1; }
