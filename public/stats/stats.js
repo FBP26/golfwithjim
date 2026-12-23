@@ -546,7 +546,7 @@ const geoP = new Map();
 const holeGeo = course => { if (!geoP.has(course)) geoP.set(course, holeIndex().then(ix => ix.has(course) ? fetch(`holes/${course.replace(/[^a-z0-9]+/gi, "_")}.json`, { cache: "no-cache" }).then(r => r.json()) : null).catch(() => null)); return geoP.get(course); };
 const tourLink = (course, n) => `tour.html#${new URLSearchParams({ c: course, h: n })}`;
 const holePh = (course, n, cls = "") => `<div class="hphoto ${cls}" data-c="${esc(course)}" data-h="${n}"></div>`;
-function photoHTML(line, w, h, maxZ = 17) {
+function photoHTML(line, w, h, maxZ = 17, marks = false) {
   const R = Math.PI / 180, merc = (p, z) => { const s = 256 * 2 ** z; return [(p[1] + 180) / 360 * s, (1 - Math.log(Math.tan(p[0] * R) + 1 / Math.cos(p[0] * R)) / Math.PI) / 2 * s]; };
   const tee = line[0], green = line.at(-1), lat = (tee[0] + green[0]) / 2;
   let len = 0; for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i]; len += Math.hypot((b[1] - a[1]) * 111320 * Math.cos(a[0] * R), (b[0] - a[0]) * 110540); }
@@ -560,7 +560,19 @@ function photoHTML(line, w, h, maxZ = 17) {
   for (let tx = Math.floor((cx - r) / 256); tx <= Math.floor((cx + r) / 256); tx++) for (let ty = Math.floor((cy - r) / 256); ty <= Math.floor((cy + r) / 256); ty++)
     tiles += `<img loading="lazy" alt="" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}" style="left:${tx * 256 - cx}px;top:${ty * 256 - cy}px">`;
   const pts = px.map(p => `${(p[0] - cx).toFixed(1)},${(p[1] - cy).toFixed(1)}`).join(" "), [gx, gy] = [px.at(-1)[0] - cx, px.at(-1)[1] - cy], [tx0, ty0] = [px[0][0] - cx, px[0][1] - cy];
-  return `<div class="hp-rot" style="transform:translate(${w / 2}px,${h / 2}px) rotate(${-brg}deg) scale(${s})">${tiles}<svg width="1" height="1" style="overflow:visible"><polyline points="${pts}" fill="none" stroke="#fff" stroke-width="${2.2 / s}" stroke-dasharray="${5 / s} ${4 / s}" opacity=".9"/><circle cx="${tx0}" cy="${ty0}" r="${3.5 / s}" fill="#4f9dff" stroke="#fff" stroke-width="${1 / s}"/><circle cx="${gx}" cy="${gy}" r="${4 / s}" fill="#f2d33c" stroke="#111" stroke-width="${1 / s}"/></svg></div>`;
+  // yard markers back from the green, as on the Hole preview page (large pictures only)
+  let yds = "";
+  if (marks) {
+    const seg = (a, b) => Math.hypot((b[1] - a[1]) * 111320 * Math.cos(a[0] * R), (b[0] - a[0]) * 110540);
+    for (const yd of [100, 150, 200, 250, 300]) {
+      let left = yd / 1.09361, pt = null; if (left > len - 40) continue;
+      for (let i = line.length - 1; i > 0 && !pt; i--) { const d = seg(line[i], line[i - 1]); if (left <= d) { const t = left / d; pt = [line[i][0] + (line[i - 1][0] - line[i][0]) * t, line[i][1] + (line[i - 1][1] - line[i][1]) * t]; } else left -= d; }
+      if (!pt) continue;
+      const m = merc(pt, z), x = (m[0] - cx).toFixed(1), y = (m[1] - cy).toFixed(1);
+      yds += `<circle cx="${x}" cy="${y}" r="${4 / s}" fill="#ffcf3a" stroke="#111" stroke-width="${0.8 / s}"/><text transform="translate(${x},${y}) rotate(${brg}) scale(${1 / s})" x="10" y="5" fill="#ffe27a" stroke="rgba(0,0,0,.85)" stroke-width="3" paint-order="stroke" font-size="14" font-weight="800" font-family="system-ui,sans-serif">${yd}</text>`;
+    }
+  }
+  return `<div class="hp-rot" style="transform:translate(${w / 2}px,${h / 2}px) rotate(${-brg}deg) scale(${s})">${tiles}<svg width="1" height="1" style="overflow:visible"><polyline points="${pts}" fill="none" stroke="#fff" stroke-width="${2.2 / s}" stroke-dasharray="${5 / s} ${4 / s}" opacity=".9"/><circle cx="${tx0}" cy="${ty0}" r="${3.5 / s}" fill="#4f9dff" stroke="#fff" stroke-width="${1 / s}"/><circle cx="${gx}" cy="${gy}" r="${4 / s}" fill="#f2d33c" stroke="#111" stroke-width="${1 / s}"/>${yds}</svg></div>`;
 }
 async function fillPhotos(root = document) {
   for (const el of root.querySelectorAll(".hphoto:not([data-done])")) {
@@ -569,7 +581,8 @@ async function fillPhotos(root = document) {
       const n = Number(el.dataset.h), gh = g?.holes?.find(x => x.n === n) || (n > 9 ? g?.holes?.find(x => x.n === n - 9) : null);
       if (!gh?.line?.length) { el.classList.add("hp-none"); return; }
       const w = el.clientWidth || 120, h = el.clientHeight || 180;
-      el.innerHTML = photoHTML(gh.line, w, h, el.classList.contains("big") ? 18 : 17);
+      const big = el.classList.contains("big");
+      el.innerHTML = photoHTML(gh.line, w, h, big ? 18 : 17, big);
     });
   }
 }
