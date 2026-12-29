@@ -33,7 +33,8 @@ function pointFromGreen(line, m) {
 let map, layer, tiles;
 function setupMap() {
   setTimeout(() => map.on("click", e => { if (!trace) return; trace.pts.push([e.latlng.lat, e.latlng.lng]); renderTrace(); }), 0);
-  map = L.map("t-map", { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, zoomSnap: 0, fadeAnimation: false, zoomAnimation: false });
+  // Fixed zoom limits: without them, swapping photo layers makes Leaflet drop to whatever the remaining layer allows.
+  map = L.map("t-map", { minZoom: 0, maxZoom: 22, zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, zoomSnap: 0, fadeAnimation: false, zoomAnimation: false });
   tiles = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 19, maxZoom: 22 }).addTo(map);
   layer = L.layerGroup().addTo(map);
 }
