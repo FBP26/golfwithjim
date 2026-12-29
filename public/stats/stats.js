@@ -2,7 +2,7 @@ import { loadData, cachedData, expand, resultName, RESULTS, toPar, esc, fmtDate 
 import { esriTile, wantsSummer, choosePhotos, photoDates, summerSet, nativeZoom } from "./photos.js?v=20261229f";
 import { drawHolePicture } from "./hole-pic.js?v=20261229a";
 import { withPublished } from "./hole-lines.js?v=20261229p";
-import { makeGolferViews } from "./golfer.js?v=20261229s";
+import { makeGolferViews } from "./golfer.js?v=20261229t";
 
 const $ = s => document.querySelector(s);
 const COLORS = { eagle: "var(--eagle)", birdie: "var(--birdie)", par: "#7f9c8a", bogey: "#e9b679", double: "var(--double)", triple: "var(--triple)" };
@@ -68,15 +68,16 @@ function accuracy(holes) {
   const fh = holes.filter(h => h.fir != null), gh = holes.filter(h => h.green != null);
   return { fir: fh.filter(h => h.fir).length, firN: fh.length, gir: gh.filter(h => h.green !== "miss").length, sgir: gh.filter(h => h.green === "sgir").length, girN: gh.length };
 }
-function scorecard(r) {
-  if (r.pieces) return `<div><b>${fmtDate(r.date)}</b> · ${esc(r.player)} · ${r.score} (${toPar(r.score - r.par)}) over ${r.pieces.length} parts</div>` + r.pieces.map(p => scorecard({ ...p, pieces: undefined })).join("");
+// `at` is the hole someone opened the card from (a birdie, an eagle): it gets a bright outline.
+function scorecard(r, at = 0) {
+  if (r.pieces) return `<div><b>${fmtDate(r.date)}</b> · ${esc(r.player)} · ${r.score} (${toPar(r.score - r.par)}) over ${r.pieces.length} parts</div>` + r.pieces.map(p => scorecard({ ...p, pieces: undefined }, at)).join("");
   const cells = (hs, f) => hs.map(f).join("");
   const front = r.holes.filter(h => h.hole <= 9), back = r.holes.filter(h => h.hole >= 10);
   const sum = (hs, k) => hs.reduce((s, h) => s + (h[k] || 0), 0);
   const mark = h => `${h.fir ? "F" : ""}${h.green === "gir" ? "G" : h.green === "sgir" ? "GG" : ""}`;
-  const block = hs => hs.length ? `<tr><th>Hole</th>${cells(hs, h => `<th>${h.hole}</th>`)}<th>${hs[0].hole <= 9 ? "OUT" : "IN"}</th></tr>
+  const block = hs => hs.length ? `<tr><th>Hole</th>${cells(hs, h => `<th${h.hole === at ? ' class="at"' : ""}>${h.hole}</th>`)}<th>${hs[0].hole <= 9 ? "OUT" : "IN"}</th></tr>
     <tr><th>Par</th>${cells(hs, h => `<td>${h.par}</td>`)}<td>${sum(hs, "par")}</td></tr>
-    <tr><th>${esc(r.player)}</th>${cells(hs, h => `<td class="r-${resultName(h.diff)}" title="${h.condition ? esc(h.condition) : ""}">${h.score}${h.condition ? "*" : ""}</td>`)}<td><b>${sum(hs, "score")}</b></td></tr>
+    <tr><th>${esc(r.player)}</th>${cells(hs, h => `<td class="r-${resultName(h.diff)}${h.hole === at ? " at" : ""}" title="${h.condition ? esc(h.condition) : ""}">${h.score}${h.condition ? "*" : ""}</td>`)}<td><b>${sum(hs, "score")}</b></td></tr>
     ${hs.some(h => h.fir != null || h.green != null) ? `<tr><th>F/G</th>${cells(hs, h => `<td>${mark(h)}</td>`)}<td></td></tr>` : ""}` : "";
   return `<div><b>${fmtDate(r.date)}</b> · ${esc(r.course)} · ${esc(r.tees)} · ${r.score} (${toPar(r.score - r.par)})${r.count < 18 ? ` · ${r.count} holes` : ""}<table class="scorecard">${block(front)}${block(back)}</table>${partnersLine(r)}</div>`;
 }
@@ -295,7 +296,8 @@ document.addEventListener("click", e => {
   const row = e.target.closest("tr[data-round]"); if (!row) return;
   if (row.nextElementSibling?.classList.contains("expand")) { row.nextElementSibling.remove(); return; }
   const r = cardById.get(row.dataset.round) || D.rounds.find(x => x.id === row.dataset.round);
-  row.insertAdjacentHTML("afterend", `<tr class="expand"><td colspan="20">${scorecard(r)}${roundStrip(r)}</td></tr>`);
+  const at = Number(row.dataset.hole) || 0;
+  row.insertAdjacentHTML("afterend", `<tr class="expand"><td colspan="20"><div class="xp" style="max-width:${(row.closest(".scroll")?.clientWidth || row.offsetWidth) - 16}px">${scorecard(r, at)}${roundStrip(r, at)}</div></td></tr>`);
 });
 
 function courseView() {
@@ -333,7 +335,7 @@ function holesView() {
     ${card("Easiest holes we play", "Where these rounds score best against par (8+ times played).", gal(easiest))}
     <div class="two">${card("By hole number", "Results on holes 1–18 across every course.", heatTable(byNumber, RESULTS, (r, k) => r.c[k], { first: "Hole" }))}
       ${card("By hole handicap", "Average over par by the hole's handicap (1 = hardest on the card). Is the card right?", hbars(byHcp.map(r => ({ label: `Hcp ${r.label}`, v: Math.max(0, r.over), note: `+${fmt(r.over, 2)} · ${r.hs.length}` }))))}</div>
-    ${card("Best holes", `Every eagle and birdie for these filters (${great.length}). Fairway/green marks shown where tracked.`, `<div class="scroll"><table class="data"><thead><tr><th></th><th>Result</th><th class="n">Score</th><th>Golfer</th><th>Date</th><th>Course</th><th class="n">Hole</th><th class="n">Par</th><th class="n">Yds</th><th class="n">Hcp</th><th>Tees</th><th>F/G</th></tr></thead><tbody>${great.slice(0, 800).map(h => `<tr class="clickable" data-round="${h.round.id}"><td class="ph">${holePh(h.round.course, h.hole, "mini")}</td><td><span class="pill r-${resultName(h.diff)}">${resultName(h.diff)}</span></td><td class="n">${h.score}</td><td>${esc(h.round.player)}</td><td class="d">${fmtDate(h.round.date)}</td><td>${esc(h.round.course)}</td><td class="n">${h.hole}</td><td class="n">${h.par}</td><td class="n">${h.yards || ""}</td><td class="n">${h.handicap || ""}</td><td>${esc(h.tees)}</td><td>${h.fir ? "F" : ""}${h.green === "gir" ? "G" : h.green === "sgir" ? "GG" : ""}</td></tr>`).join("")}</tbody></table></div>`)}`;
+    ${card("Best holes", `Every eagle and birdie for these filters (${great.length}). Fairway/green marks shown where tracked.`, `<div class="scroll"><table class="data"><thead><tr><th></th><th>Result</th><th class="n">Score</th><th>Golfer</th><th>Date</th><th>Course</th><th class="n">Hole</th><th class="n">Par</th><th class="n">Yds</th><th class="n">Hcp</th><th>Tees</th><th>F/G</th></tr></thead><tbody>${great.slice(0, 800).map(h => `<tr class="clickable" data-round="${h.round.id}" data-hole="${h.hole}"><td class="ph">${holePh(h.round.course, h.hole, "mini")}</td><td><span class="pill r-${resultName(h.diff)}">${resultName(h.diff)}</span></td><td class="n">${h.score}</td><td>${esc(h.round.player)}</td><td class="d">${fmtDate(h.round.date)}</td><td>${esc(h.round.course)}</td><td class="n">${h.hole}</td><td class="n">${h.par}</td><td class="n">${h.yards || ""}</td><td class="n">${h.handicap || ""}</td><td>${esc(h.tees)}</td><td>${h.fir ? "F" : ""}${h.green === "gir" ? "G" : h.green === "sgir" ? "GG" : ""}</td></tr>`).join("")}</tbody></table></div>`)}`;
 }
 
 function yearsView() {
@@ -725,9 +727,9 @@ function holeTile(course, row, extra = "") {
     <div class="ht-bar">${RESULTS.map(seg).join("")}</div>${extra}</a>`;
 }
 // The round as 18 pictures with the score on each.
-function roundStrip(r) {
-  if (r.pieces) return r.pieces.map(p => roundStrip(p)).join("");
-  return `<div class="rstrip">${r.holes.map(h => `<a class="rs-hole" href="${tourLink(r.course, h.hole)}" title="Hole ${h.hole} · par ${h.par}${h.yards ? ` · ${h.yards} yds` : ""}">${holePh(r.course, h.hole, "small")}<span class="rs-n">${h.hole}</span><span class="rs-s r-${resultName(h.diff)}">${h.score}</span></a>`).join("")}</div>`;
+function roundStrip(r, at = 0) {
+  if (r.pieces) return r.pieces.map(p => roundStrip(p, at)).join("");
+  return `<div class="rstrip">${r.holes.map(h => `<a class="rs-hole${h.hole === at ? " at" : ""}" href="${tourLink(r.course, h.hole)}" title="Hole ${h.hole} · par ${h.par}${h.yards ? ` · ${h.yards} yds` : ""}">${holePh(r.course, h.hole, "small")}<span class="rs-n">${h.hole}</span><span class="rs-s r-${resultName(h.diff)}">${h.score}</span></a>`).join("")}</div>`;
 }
 
 // ---------- My stats and The best ----------
