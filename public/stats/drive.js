@@ -1,6 +1,6 @@
-// Where a normal drive ends up on a hole: 230 yards from the tee dot when the hole lets you hit it that far, otherwise the bend you have to stop at.
+// Where a normal drive ends up on a hole: 230 yards from the tee dot when the hole lets you hit it that far, otherwise the longest shorter drive that fits. Every par 4 and par 5 gets one.
 export const DRIVE = 230;
-const OFF_LINE = 15; // a straight 230 may stray this many yards from the middle of the hole before we say the bend is in the way
+const OFF_LINE = 15; // a straight 230 may stray this many yards from the middle of the hole before we say the bend is in the way, and the drive has to be shorter
 const LEAVES = 40; // and it has to stop at least this far short of the green
 const YD = 1.09361, rad = d => d * Math.PI / 180;
 export function driveMark(line, par) {
@@ -16,12 +16,20 @@ export function driveMark(line, par) {
   }
   const none = { drive: null, turns };
   if (par === 3) return none;
-  // the spot on the hole's line that is 230 yards from the tee in a straight shot
-  let end = null, seg = 0;
-  for (let i = 1; i < q.length && !end; i++) if (gap(q[0], q[i]) >= DRIVE) { let a = 0, b = 1; const at = t => [q[i - 1][0] + (q[i][0] - q[i - 1][0]) * t, q[i - 1][1] + (q[i][1] - q[i - 1][1]) * t]; for (let n = 0; n < 40; n++) { const m = (a + b) / 2; Math.hypot(...at(m)) < DRIVE ? a = m : b = m; } end = at(b); seg = i; }
-  if (!end) return none;
-  let left = gap(end, q[seg]); for (let i = seg + 1; i < q.length; i++) left += gap(q[i - 1], q[i]);
-  const stray = Math.max(0, ...q.slice(1, seg).map(p => Math.abs(p[0] * end[1] - p[1] * end[0]) / DRIVE));
-  if (left < LEAVES || stray > OFF_LINE) return none;
-  return { drive: { at: back(end), yards: DRIVE, left: Math.round(left), stray: Math.round(stray) }, turns: turns.filter((t, i) => i || t.yards > 330), was: turns[0]?.yards <= 330 ? turns[0].yards : null };
+  // walk the hole's line: every spot that a straight shot can reach without straying, with room left before the green
+  const total = q.slice(1).reduce((t, p, i) => t + gap(q[i], p), 0); let best = null; run = 0;
+  const check = (p, seg, gone) => {
+    const yards = Math.hypot(...p), left = total - gone; if (yards > DRIVE + 0.01 || yards < 1 || left < LEAVES) return;
+    const stray = Math.max(0, ...q.slice(1, seg).map(b => Math.abs(b[0] * p[1] - b[1] * p[0]) / yards));
+    if (stray <= OFF_LINE && yards > (best?.yards ?? 0)) best = { at: back(p), yards, left: Math.round(left), stray: Math.round(stray) };
+  };
+  for (let i = 1; i < q.length; i++) {
+    const a = q[i - 1], b = q[i], d = gap(a, b), at = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    for (let s = 0; s < d; s += 0.5) check(at(s / d), i, run + s);
+    if (Math.hypot(...a) < DRIVE && Math.hypot(...b) >= DRIVE) { let lo = 0, hi = 1; for (let n = 0; n < 40; n++) { const m = (lo + hi) / 2; Math.hypot(...at(m)) < DRIVE ? lo = m : hi = m; } check(at(hi), i, run + d * hi); } // exactly 230
+    run += d;
+  }
+  if (!best) return none;
+  best.yards = Math.round(best.yards);
+  return { drive: best, turns: turns.filter((t, i) => i || t.yards > 330), was: turns[0]?.yards <= 330 ? turns[0].yards : null };
 }

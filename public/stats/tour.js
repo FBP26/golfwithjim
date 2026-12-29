@@ -3,7 +3,7 @@
 // Hole outlines come from OpenStreetMap (saved as holes/<course>.json); imagery from Esri World Imagery.
 import { loadData, cachedData, expand, esc, toPar, fmtDate, resultName, RESULTS } from "./golf-data.js?v=20261215b";
 import { slugOf as slug, esriTile, wantsSummer, choosePhotos, photoDates, summerSet, summerLayers } from "./photos.js?v=20261229e";
-import { driveMark } from "./drive.js?v=20261229i";
+import { driveMark } from "./drive.js?v=20261229k";
 
 const $ = s => document.querySelector(s);
 const LABEL = { eagle: "Eagle+", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple+" };
@@ -192,7 +192,7 @@ function drawHole(h, par) {
     L.circleMarker(p, { radius: 3, color: "#ffcf3a", weight: 2, fillOpacity: 1, fillColor: "#ffcf3a", interactive: false }).addTo(layer);
     L.marker(p, { icon: label(`${yd}`, "tyd", angle, 22), interactive: false }).addTo(layer);
   }
-  // Off the tee: 230 yards where the hole lets you hit it that far, otherwise how far it is to the bend (see drive.js).
+  // Off the tee: 230 yards where the hole lets you hit it that far, otherwise the longest drive that fits (see drive.js).
   const mark = driveMark(line, par), spot = (at, text, shift) => {
     L.circleMarker(at, { radius: 5, color: "#15392a", weight: 2, fillOpacity: 1, fillColor: "#fff", interactive: false }).addTo(layer);
     L.marker(at, { icon: label(text, "tturn", angle, shift), interactive: false }).addTo(layer);
@@ -289,7 +289,7 @@ function render() {
     $("#t-side").innerHTML = `<section class="card"><h2>${esc(course)}</h2>
       <p class="big">Par ${par}</p>
       <p class="muted">${all ? "All tees" : esc(state.tees) + " tees"} · ${days.size} days played${last ? ` · last ${fmtDate(last)}` : ""}</p>
-      ${geo ? `<p>Tap a hole number to walk the course. Each hole is turned so you're looking from the tee toward the green, with yellow dots every 50 yards from 100 to 300 to the green. The white dot is a 230-yard drive, or the turn if you have to stop short of it.</p>` : `<p class="notice warn">No hole outlines for this course yet, so there's no walkthrough map. The hole stats below still work.</p>`}
+      ${geo ? `<p>Tap a hole number to walk the course. Each hole is turned so you're looking from the tee toward the green, with yellow dots every 50 yards from 100 to 300 to the green. The white dot is the drive: 230 yards, or shorter where the hole bends or runs out.</p>` : `<p class="notice warn">No hole outlines for this course yet, so there's no walkthrough map. The hole stats below still work.</p>`}
       ${Object.keys(myTraces(course)).length ? `<p class="notice owner-only">You've drawn ${Object.keys(myTraces(course)).length} hole(s) here, saved on this device. <button type="button" class="btn primary" data-act="tsend">Send to Claude</button> copies them so I can add them for everyone.</p>` : ""}
       ${rank.size ? `<p><b>Hardest for ${esc(state.player || "the group")}:</b> ${hard.map(n => `<a href="#" data-go="${n}">#${n}</a>`).join(", ")}<br><b>Easiest:</b> ${easy.map(n => `<a href="#" data-go="${n}">#${n}</a>`).join(", ")}</p>` : ""}
       <table class="data mini"><thead><tr><th>Hole</th><th class="n">Par</th>${showTees.map(t => `<th class="n">${all ? esc(t) : "Yds"}</th>`).join("")}<th class="n">Hcp</th><th class="n">Avg</th><th class="n">Rank</th></tr></thead><tbody>${card.map(h => { const s = holeStats(course, h.hole); return `<tr class="clickable" data-go="${h.hole}"><td>${h.hole}</td><td class="n">${h.par}</td>${showTees.map(t => `<td class="n">${layoutFor(course, t).find(x => x.hole === h.hole)?.yards ?? ""}</td>`).join("")}<td class="n">${h.handicap ?? ""}</td><td class="n">${s.avg == null ? "–" : s.avg.toFixed(2)}</td><td class="n">${rank.get(h.hole) ?? ""}</td></tr>`; }).join("")}</tbody></table></section>`;
