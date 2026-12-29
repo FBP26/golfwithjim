@@ -1,5 +1,5 @@
-// Golf Stats API. Public: GET /data (everything the stats pages need), GET /health.
-// Owner only (X-Golf-Key = GOLF_ADMIN_PASSWORD secret): POST /auth, POST /rounds, POST /courses, POST /scan.
+// Golf Stats API. Public: GET /data (everything the stats pages need), GET /lines (hole lines Jim has adjusted), GET /health.
+// Owner only (X-Golf-Key = GOLF_ADMIN_PASSWORD secret): POST /auth, POST /rounds, POST /courses, POST /lines, POST /scan.
 const VISION_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
 
 export default {
@@ -12,6 +12,7 @@ export default {
     try {
       if (request.method === "GET" && url.pathname === "/health") return json({ ok: true }, 200, cors);
       if (request.method === "GET" && url.pathname === "/data") return await data(request, env, cors);
+      if (request.method === "GET" && url.pathname === "/lines") return json({ lines: await holeLines(env) }, 200, cors);
       if (request.method !== "POST") return json({ error: "Not found." }, 404, cors);
       if (origin && !allowed.includes(origin)) return json({ error: "Origin not allowed." }, 403, cors);
       await requireOwner(request, env);
@@ -19,6 +20,7 @@ export default {
       if (url.pathname === "/auth") return json({ ok: true }, 200, cors);
       if (url.pathname === "/rounds") return json(await saveRounds(env, body), 200, cors);
       if (url.pathname === "/courses") return json(await saveCourse(env, body), 200, cors);
+      if (url.pathname === "/lines") return json(await saveLine(env, body), 200, cors);
       if (url.pathname === "/scan") return json(await scanCard(env, body), 200, cors);
       return json({ error: "Not found." }, 404, cors);
     } catch (error) {
@@ -64,16 +66,16 @@ function bumpVersion(env) {
 // Everything in compact arrays: the stats pages compute every chart in the browser.
 async function data(request, env, cors) {
   const v = await version(env);
-  const etag = `"g${v}"`;
+  const etag = `"h${v}"`;
   if (request.headers.get("If-None-Match") === etag) return new Response(null, { status: 304, headers: { ...cors, ETag: etag } });
   const cache = caches.default;
-  const key = new Request(`https://golf-stats.cache/data/${v}`);
+  const key = new Request(`https://golf-stats.cache/data2/${v}`);
   let cached = await cache.match(key);
   if (!cached) {
     const [courses, layouts, rounds, holes, conditions, refs, ratings, categories] = await Promise.all([
       env.DB.prepare("SELECT name, metadata FROM courses ORDER BY name").all(),
       env.DB.prepare("SELECT course, tees, hole, par, length, handicap FROM course_holes ORDER BY course, tees, hole").all(),
-      env.DB.prepare("SELECT id, played_on, player, course, round_number, notes, revision FROM rounds ORDER BY played_on, player, round_number").all(),
+      env.DB.prepare("SELECT id, played_on, player, course, round_number, notes, revision, source, created_at FROM rounds ORDER BY played_on, player, round_number").all(),
       env.DB.prepare("SELECT round_id, hole, tees, score, par, length, handicap, fir, green FROM hole_scores").all(),
       env.DB.prepare("SELECT round_id, hole, note FROM hole_conditions").all(),
       env.DB.prepare("SELECT name, payload FROM reference_data WHERE name IN ('majors', 'course_rank', 'ideas')").all(),
@@ -86,7 +88,7 @@ async function data(request, env, cors) {
       version: v,
       courses: courses.results.map(c => ({ name: c.name, ...JSON.parse(c.metadata || "{}") })),
       layouts: layouts.results.map(h => [h.course, h.tees, h.hole, h.par, h.length, h.handicap]),
-      rounds: rounds.results.map(r => [r.id, r.played_on, r.player, r.course, r.round_number, r.notes, r.revision]),
+      rounds: rounds.results.map(r => [r.id, r.played_on, r.player, r.course, r.round_number, r.notes, r.revision, r.source === "web" ? r.created_at : null]), // last: when it was typed in on the site
       // [round index, hole, tees, score, par, yards, handicap, fir (1/0/null), green (0 miss, 1 gir, 2 sgir, null unknown)]
       holes: holes.results.filter(h => index.has(h.round_id)).map(h => [index.get(h.round_id), h.hole, h.tees, h.score, h.par, h.length, h.handicap, h.fir, h.green == null ? null : greenCode[h.green]]),
       conditions: conditions.results.map(c => [index.get(c.round_id), c.hole, c.note]),
@@ -194,6 +196,34 @@ async function saveRounds(env, body) {
   }
   if (statements.length) { statements.push(bumpVersion(env)); await env.DB.batch(statements); }
   return { ok: true, saved: results };
+}
+
+// ---------- hole lines (tee, bends, green) adjusted on the Hole preview page ----------
+async function holeLines(env) {
+  const out = {};
+  for (const r of (await env.DB.prepare("SELECT course, hole, line FROM hole_lines").all()).results) (out[r.course] ||= {})[r.hole] = JSON.parse(r.line);
+  return out;
+}
+async function saveLine(env, body) {
+  const course = text(body.course, "Course"), hole = int(body.hole, "Hole", 1, 18), stamp = new Date().toISOString();
+  if (!await env.DB.prepare("SELECT 1 AS ok FROM courses WHERE name = ?").bind(course).first()) throw fail(`Unknown course "${course}".`);
+  let line = null;
+  if (body.line !== null) {
+    if (!Array.isArray(body.line) || body.line.length < 2 || body.line.length > 15) throw fail("A line needs a tee and a green.");
+    line = body.line.map(p => {
+      if (!Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite) || Math.abs(p[0]) > 85 || Math.abs(p[1]) > 180) throw fail("A point on the line isn't a real place.");
+      return p.map(v => Math.round(v * 1e6) / 1e6);
+    });
+    let meters = 0;
+    for (let i = 1; i < line.length; i++) meters += Math.hypot((line[i][1] - line[i - 1][1]) * 111320 * Math.cos(line[i][0] * Math.PI / 180), (line[i][0] - line[i - 1][0]) * 110540);
+    if (meters < 30 || meters > 900) throw fail("That line is too short or too long for a golf hole.");
+  }
+  // every version is kept, so any change can be undone
+  const statements = [env.DB.prepare("INSERT INTO hole_line_history (course, hole, line, saved_at) VALUES (?, ?, ?, ?)").bind(course, hole, line && JSON.stringify(line), stamp)];
+  statements.push(line ? env.DB.prepare("INSERT INTO hole_lines (course, hole, line, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(course, hole) DO UPDATE SET line = excluded.line, updated_at = excluded.updated_at").bind(course, hole, JSON.stringify(line), stamp)
+    : env.DB.prepare("DELETE FROM hole_lines WHERE course = ? AND hole = ?").bind(course, hole));
+  await env.DB.batch(statements);
+  return { ok: true, course, hole, line };
 }
 
 async function saveCourse(env, body) {

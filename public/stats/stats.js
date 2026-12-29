@@ -1,5 +1,6 @@
-import { loadData, cachedData, expand, resultName, RESULTS, toPar, esc, fmtDate } from "./golf-data.js?v=20261215b";
+import { loadData, cachedData, expand, resultName, RESULTS, toPar, esc, fmtDate } from "./golf-data.js?v=20261229p";
 import { esriTile, wantsSummer, summerSet } from "./photos.js?v=20261229e";
+import { withPublished } from "./hole-lines.js?v=20261229p";
 
 const $ = s => document.querySelector(s);
 const COLORS = { eagle: "var(--eagle)", birdie: "var(--birdie)", par: "#7f9c8a", bogey: "#e9b679", double: "var(--double)", triple: "var(--triple)" };
@@ -581,7 +582,7 @@ const adjusted = r => r.holes.reduce((s, h) => s + Math.min(h.score, h.par + 2),
 let holeIndexP = null;
 const holeIndex = () => holeIndexP ||= fetch("holes/index.json", { cache: "no-cache" }).then(r => r.json()).then(a => new Set(a)).catch(() => new Set());
 const geoP = new Map();
-const holeGeo = course => { if (!geoP.has(course)) geoP.set(course, holeIndex().then(ix => ix.has(course) ? fetch(`holes/${course.replace(/[^a-z0-9]+/gi, "_")}.json`, { cache: "no-cache" }).then(r => r.json()) : null).catch(() => null)); return geoP.get(course); };
+const holeGeo = course => { if (!geoP.has(course)) geoP.set(course, holeIndex().then(ix => ix.has(course) ? fetch(`holes/${course.replace(/[^a-z0-9]+/gi, "_")}.json`, { cache: "no-cache" }).then(r => r.json()) : null).catch(() => null).then(g => withPublished(g, course))); return geoP.get(course); };
 const tourLink = (course, n) => `tour.html#${new URLSearchParams({ c: course, h: n })}`;
 const holePh = (course, n, cls = "") => `<div class="hphoto ${cls}" data-c="${esc(course)}" data-h="${n}"></div>`;
 function photoHTML(line, w, h, maxZ = 17, marks = false, summer = null) {

@@ -24,7 +24,7 @@ export async function loadData({ fresh = false } = {}) {
 const GREEN = ["miss", "gir", "sgir"];
 // Turns the compact arrays into friendly objects with per-round totals.
 export function expand(data) {
-  const rounds = data.rounds.map(([id, date, player, course, roundNumber, notes, revision]) => ({ id, date, player, course, roundNumber, notes, revision, holes: [] }));
+  const rounds = data.rounds.map(([id, date, player, course, roundNumber, notes, revision, savedAt]) => ({ id, date, player, course, roundNumber, notes, revision, savedAt, holes: [] }));
   const holes = data.holes.map(([r, hole, tees, score, par, yards, handicap, fir, green]) => {
     const h = { round: rounds[r], hole, tees, score, par, yards, handicap, fir: fir == null ? null : Boolean(fir), green: green == null ? null : GREEN[green], diff: score - par };
     rounds[r].holes.push(h);

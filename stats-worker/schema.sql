@@ -21,3 +21,7 @@ CREATE TABLE IF NOT EXISTS player_rating_categories (player TEXT PRIMARY KEY, ca
 CREATE TABLE IF NOT EXISTS course_ratings (course TEXT NOT NULL, tees TEXT NOT NULL, gender TEXT NOT NULL, rating REAL NOT NULL, slope INTEGER NOT NULL, par INTEGER, yards INTEGER, source TEXT, PRIMARY KEY(course, tees, gender));
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS login_attempts (bucket TEXT PRIMARY KEY, attempts INTEGER NOT NULL);
+
+-- Hole lines adjusted on the Hole preview page (they replace the line in public/stats/holes/<course>.json), and every version ever saved.
+CREATE TABLE IF NOT EXISTS hole_lines (course TEXT NOT NULL, hole INTEGER NOT NULL CHECK(hole BETWEEN 1 AND 18), line TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(course, hole));
+CREATE TABLE IF NOT EXISTS hole_line_history (id INTEGER PRIMARY KEY, course TEXT NOT NULL, hole INTEGER NOT NULL, line TEXT, saved_at TEXT NOT NULL);

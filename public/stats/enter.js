@@ -1,4 +1,4 @@
-import { API, loadData, cachedData, expand, resultName, toPar, esc, findDuplicates, fmtDate, ask } from "./golf-data.js?v=20261215b";
+import { API, loadData, cachedData, expand, resultName, toPar, esc, findDuplicates, fmtDate, ask } from "./golf-data.js?v=20261229p";
 
 const DRAFT_KEY = "golfEntryDraft.v1";
 const KEY_KEY = "golfEntryKey";
@@ -1027,7 +1027,7 @@ function renderRecent() {
   const here = savedHere(), days = new Map();
   for (const r of data.rounds) {
     if (r.id[14] !== "4") continue;
-    const at = here[r.id] || savedBefore.get(r.id) || "", k = `${r.date}|${r.course}`;
+    const at = here[r.id] || r.savedAt || savedBefore.get(r.id) || "", k = `${r.date}|${r.course}`;
     if (!days.has(k)) days.set(k, { date: r.date, course: r.course, at: "", other: false, who: new Map() });
     const d = days.get(k); if (at > d.at) d.at = at; if (!at) d.other = true;
     if (!d.who.has(r.player)) d.who.set(r.player, []); d.who.get(r.player).push(r);

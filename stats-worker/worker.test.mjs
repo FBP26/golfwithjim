@@ -60,3 +60,21 @@ test("data is cached by version and refreshes after a save", async () => {
   const c = await call(env, "/data");
   assert.notEqual(c.headers.get("ETag"), etag);
 });
+
+test("hole lines: owner only, public to read, checked, undoable, and every version kept", async () => {
+  const env = setup(), line = [[37.5, -77.5], [37.502, -77.5], [37.503, -77.501]], post = (body, key = "secret-pass") => call(env, "/lines", { method: "POST", body, key });
+  assert.deepEqual(await (await call(env, "/lines")).json(), { lines: {} });
+  assert.equal((await post({ course: "Test Links", hole: 4, line }, "")).status, 401);
+  assert.equal((await post({ course: "Test Links", hole: 4, line })).status, 200);
+  assert.deepEqual((await (await call(env, "/lines")).json()).lines, { "Test Links": { 4: line } });
+  for (const bad of [[[37.5, -77.5]], [[37.5, -77.5], [38.5, -77.5]], [[37.5, "x"], [37.501, -77.5]], undefined]) assert.equal((await post({ course: "Test Links", hole: 4, line: bad })).status, 400);
+  assert.equal((await post({ course: "Nowhere", hole: 4, line })).status, 400);
+  assert.equal((await post({ course: "Test Links", hole: 4, line: null })).status, 200);
+  assert.deepEqual((await (await call(env, "/lines")).json()).lines, {});
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM hole_line_history").get().n, 2);
+});
+
+test("rounds typed in on the site carry the time they were saved", async () => {
+  const env = setup(); await call(env, "/rounds", { method: "POST", body: { rounds: [round()] }, key: "secret-pass" });
+  const [r] = (await (await call(env, "/data")).json()).rounds; assert.ok(Date.now() - new Date(r[7]) < 60000);
+});
