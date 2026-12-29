@@ -1,9 +1,9 @@
 // Hole preview: walk a course hole by hole on satellite imagery (tee at the bottom, green at the top),
 // with distances to the green and how the group has played each hole.
 // Hole outlines come from OpenStreetMap (saved as holes/<course>.json); imagery from Esri World Imagery.
-import { loadData, cachedData, expand, esc, toPar, fmtDate, resultName, RESULTS } from "./golf-data.js?v=20261229p";
+import { loadData, cachedData, expand, esc, toPar, fmtDate, resultName, RESULTS } from "./golf-data.js?v=20261229q";
 import { slugOf as slug, esriTile, wantsSummer, choosePhotos, photoDates, summerSet, summerLayers } from "./photos.js?v=20261229e";
-import { driveMark } from "./drive.js?v=20261229p";
+import { driveMark } from "./drive.js?v=20261229q";
 import { publishedLines, withLines, withPublished, isPublished, publishLine } from "./hole-lines.js?v=20261229p";
 
 const $ = s => document.querySelector(s);
@@ -286,12 +286,14 @@ function render() {
     const par = card.reduce((s, h) => s + h.par, 0);
     const played = D.rounds.filter(r => r.course === course);
     const days = new Set(played.map(r => r.date)), last = played.reduce((m, r) => r.date > m ? r.date : m, "");
+    const old = Object.keys(myTraces(course)).filter(n => !pending().includes(`${course}|${n}`));
     const hard = [...rank].slice(0, 3).map(([n]) => n), easy = [...rank].slice(-3).reverse().map(([n]) => n);
     $("#t-title").textContent = `${course} · overview`;
     $("#t-side").innerHTML = `<section class="card"><h2>${esc(course)}</h2>
       <p class="big">Par ${par}</p>
       <p class="muted">${all ? "All tees" : esc(state.tees) + " tees"} · ${days.size} days played${last ? ` · last ${fmtDate(last)}` : ""}</p>
       ${geo ? `<p>Tap a hole number to walk the course. Each hole is turned so you're looking from the tee toward the green, with yellow dots every 50 yards from 100 to 300 to the green. The white dot is the drive: 230 yards, or shorter where the hole bends or runs out. A second white dot is the next turn, with the yards from the drive.</p>` : `<p class="notice warn">No hole outlines for this course yet, so there's no walkthrough map. The hole stats below still work.</p>`}
+      ${old.length ? `<p class="notice owner-only">This device has ${old.length === 1 ? `an older drawing of hole ${old[0]}` : `older drawings of holes ${old.join(", ")}`} that nobody else sees. <button type="button" class="btn" data-act="toldsend">Publish</button> <button type="button" class="btn" data-act="tolddrop">Throw away</button></p>` : ""}
       ${rank.size ? `<p><b>Hardest for ${esc(state.player || "the group")}:</b> ${hard.map(n => `<a href="#" data-go="${n}">#${n}</a>`).join(", ")}<br><b>Easiest:</b> ${easy.map(n => `<a href="#" data-go="${n}">#${n}</a>`).join(", ")}</p>` : ""}
       <table class="data mini"><thead><tr><th>Hole</th><th class="n">Par</th>${showTees.map(t => `<th class="n">${all ? esc(t) : "Yds"}</th>`).join("")}<th class="n">Hcp</th><th class="n">Avg</th><th class="n">Rank</th></tr></thead><tbody>${card.map(h => { const s = holeStats(course, h.hole); return `<tr class="clickable" data-go="${h.hole}"><td>${h.hole}</td><td class="n">${h.par}</td>${showTees.map(t => `<td class="n">${layoutFor(course, t).find(x => x.hole === h.hole)?.yards ?? ""}</td>`).join("")}<td class="n">${h.handicap ?? ""}</td><td class="n">${s.avg == null ? "–" : s.avg.toFixed(2)}</td><td class="n">${rank.get(h.hole) ?? ""}</td></tr>`; }).join("")}</tbody></table></section>`;
     return;
@@ -361,24 +363,37 @@ try { if (!localStorage.getItem("golfTraceCleared1")) { localStorage.removeItem(
 try { for (const [o, n] of [["The Homestead (Cascades)", "Homestead (Cascades)"]]) { const v = localStorage.getItem(`golfTrace:${o}`); if (v && !localStorage.getItem(`golfTrace:${n}`)) localStorage.setItem(`golfTrace:${n}`, v); localStorage.removeItem(`golfTrace:${o}`); } } catch {}
 function myTraces(c) { try { return JSON.parse(localStorage.getItem(TKEY(c)) || "{}"); } catch { return {}; } }
 function saveTraces(c, t) { try { if (Object.keys(t).length) localStorage.setItem(TKEY(c), JSON.stringify(t)); else localStorage.removeItem(TKEY(c)); } catch {} }
-function withTraces(g, course) { return withLines(g, course, myTraces(course), { mine: true }); }
+// A drawing that already matches what everyone sees doesn't need to stay on this device.
+const sameLine = (a, b) => a?.length === b?.length && a.every((p, i) => meters(p, b[i]) < 2);
+function withTraces(g, course) {
+  const t = myTraces(course), had = Object.keys(t).length;
+  for (const n of Object.keys(t)) if (sameLine(g?.holes.find(h => h.n === Number(n))?.line, t[n])) { delete t[n]; setPending(course, n, false); }
+  if (Object.keys(t).length !== had) saveTraces(course, t);
+  return withLines(g, course, t, { mine: true });
+}
+// Lines saved here that haven't reached the site yet (no signal, say). Older drawings aren't in this list: they could be out of date, so they're only sent when asked.
+const PKEY = "golfLinesToSend.v1";
+const pending = () => { try { return JSON.parse(localStorage.getItem(PKEY) || "[]"); } catch { return []; } };
+function setPending(course, hole, on) { const k = `${course}|${hole}`, list = pending().filter(x => x !== k); if (on) list.push(k); try { list.length ? localStorage.setItem(PKEY, JSON.stringify(list)) : localStorage.removeItem(PKEY); } catch {} }
 function toast(message) {
   let el = $(".toast"); if (!el) { el = document.createElement("div"); el.className = "toast"; el.setAttribute("role", "status"); document.body.append(el); }
   el.textContent = message; clearTimeout(toast.t); toast.t = setTimeout(() => el.remove(), 3500);
 }
-// Send this device's drawings to the site for everyone. One that can't be sent stays here and is tried again next time the page opens.
+// Send drawings to the site for everyone. One that can't be sent stays here and is tried again next time the page opens.
 let sending = Promise.resolve();
-const sendTraces = course => sending = sending.then(async () => {
+const STOP = /passcode|connection/i; // no point trying the rest
+const sendTraces = (course, holes) => sending = sending.catch(() => {}).then(async () => {
   let sent = 0, why = "";
-  for (const [n, line] of Object.entries(myTraces(course))) {
-    const now = JSON.stringify(line); why = await publishLine(course, Number(n), line); if (why) break;
-    const t = myTraces(course); if (JSON.stringify(t[n]) === now) { delete t[n]; saveTraces(course, t); } sent++;
+  for (const n of holes) {
+    const line = myTraces(course)[n]; if (!line) { setPending(course, n, false); continue; }
+    const bad = await publishLine(course, Number(n), line); if (bad) { why = bad; if (STOP.test(bad)) break; continue; }
+    const t = myTraces(course); if (JSON.stringify(t[n]) === JSON.stringify(line)) { delete t[n]; saveTraces(course, t); } setPending(course, n, false); sent++;
   }
   return { sent, why };
 });
-async function sendAllTraces() {
-  let courses = []; try { courses = Object.keys(localStorage).filter(k => k.startsWith("golfTrace:")).map(k => k.slice(10)); } catch {}
-  let sent = 0; for (const c of courses) { const r = await sendTraces(c); sent += r.sent; if (r.why) break; }
+async function sendPending() {
+  const by = new Map(); for (const k of pending()) { const i = k.lastIndexOf("|"), c = k.slice(0, i); by.set(c, [...(by.get(c) || []), k.slice(i + 1)]); }
+  let sent = 0; for (const [c, holes] of by) { const r = await sendTraces(c, holes); sent += r.sent; if (STOP.test(r.why)) break; }
   if (sent) { toast(`${sent} hole line${sent > 1 ? "s" : ""} from this device now live for everyone.`); if (state.course && !trace) { geo = await courseGeo(state.course); if (!trace) render(); } }
 }
 // The map is larger than its window (so it can turn), so the zoom buttons sit on the window instead.
@@ -436,8 +451,13 @@ $("#t-side").addEventListener("click", async e => {
   if (a === "tundo") { trace.pts.pop(); renderTrace(); return; }
   if (a === "tclear") { trace.pts = []; trace.edit = false; renderTrace(); return; }
   if (a === "tcancel") { traceEnd(); render(); return; }
-  if (a === "tsave") { const t = myTraces(state.course); t[state.hole] = trace.pts.map(([la, lo]) => [+la.toFixed(6), +lo.toFixed(6)]); const course = state.course, hole = state.hole; saveTraces(course, t); traceEnd(); geo = await courseGeo(course); render(); const { why } = await sendTraces(course); toast(why ? `Hole ${hole} is saved on this device only (${why}).` : `Hole ${hole} is live for everyone.`); return; }
-  if (a === "tdel") { traceEnd(); const t = myTraces(state.course); const course = state.course, hole = state.hole; delete t[hole]; saveTraces(course, t); if (isPublished(course, hole)) { const why = await publishLine(course, hole, null); toast(why ? `Couldn't put the original back (${why}).` : `Hole ${hole} is back to the original for everyone.`); } geo = await courseGeo(course); render(); return; }
+  if (a === "tsave") { const t = myTraces(state.course); t[state.hole] = trace.pts.map(([la, lo]) => [+la.toFixed(6), +lo.toFixed(6)]); const course = state.course, hole = state.hole; saveTraces(course, t); setPending(course, hole, true); traceEnd(); geo = await courseGeo(course); render(); const { why } = await sendTraces(course, [hole]); toast(why ? `Hole ${hole} is saved on this device only (${why}).` : `Hole ${hole} is live for everyone.`); return; }
+  if (a === "toldsend" || a === "tolddrop") {
+    const course = state.course, holes = Object.keys(myTraces(course)); e.target.disabled = true;
+    if (a === "tolddrop") { saveTraces(course, {}); toast("Older drawings thrown away."); } else { const { sent, why } = await sendTraces(course, holes); toast(why ? `${sent} published. The rest couldn't be sent (${why}).` : `${sent} published for everyone.`); }
+    geo = await courseGeo(course); render(); return;
+  }
+  if (a === "tdel") { traceEnd(); const t = myTraces(state.course); const course = state.course, hole = state.hole; delete t[hole]; saveTraces(course, t); setPending(course, hole, false); if (isPublished(course, hole)) { const why = await publishLine(course, hole, null); toast(why ? `Couldn't put the original back (${why}).` : `Hole ${hole} is back to the original for everyone.`); } geo = await courseGeo(course); render(); return; }
 });
 $("#t-side").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) { e.preventDefault(); state.hole = Number(b.dataset.go); render(); scrollTo({ top: 0, behavior: "smooth" }); } });
 // Editing a hole's line is kept out of sight: press and hold the hole's title for a second to open it.
@@ -519,5 +539,5 @@ addEventListener("resize", () => { clearTimeout(window.__rt); window.__rt = setT
   const start = courses.includes(h.c) ? h.c : lastJim && index.has(lastJim.course) ? lastJim.course : withMap[0] || courses[0];
   $("#t-course").value = start;
   await pickCourse(start);
-  sendAllTraces();
+  sendPending();
 })();
