@@ -140,7 +140,8 @@ export function makeGolferViews(H) {
 
   // ---------- The best ----------
   function leadersView() {
-    const y = state.year, S = summaries(y), min = minFull(y), when = y ? periodName(y) : "since 2017";
+    // always the whole history: a year picked on another page doesn't carry over, because this page has no filters
+    const y = "", S = summaries(y), min = minFull(y), latest = D.rounds.reduce((m, r) => r.date > m ? r.date : m, "");
     const board = (title, note, list, row) => { const line = (x, i) => `<li><span class="bd-n">${i + 1}</span>${row(x)}</li>`; return `<section class="card board"><h2>${title}</h2><p class="explain">${note}</p>${list.length ? `<ol>${list.slice(0, 5).map(line).join("")}</ol>${list.length > 5 ? `<details><summary>Show more</summary><ol>${list.slice(5, 25).map((x, i) => line(x, i + 5)).join("")}</ol></details>` : ""}` : `<p class="muted">Nobody qualifies yet.</p>`}</section>`; };
     const bar = (p, v, sub = "") => `<span class="bd-w">${who(p)}${sub ? `<small>${sub}</small>` : ""}</span><b>${v}</b>`;
     const by = (val, ok, low) => S.filter(s => ok(s) && Number.isFinite(val(s))).sort((a, b) => (low ? val(a) - val(b) : val(b) - val(a)) || b.n - a.n);
@@ -152,7 +153,7 @@ export function makeGolferViews(H) {
     const rare = S.flatMap(s => s.holes).filter(h => h.diff <= -2 || h.score === 1).sort((a, b) => b.round.date.localeCompare(a.round.date));
     const recs = new Map(); for (const r of S.flatMap(s => s.full)) { const b = recs.get(r.course); if (!b || byBest(r, b) < 0 || (r.score === b.score && r.par === b.par && r.date < b.date)) recs.set(r.course, r); }
     const at = r => `${esc(r.course)}, ${fmtDate(r.date)}`;
-    return `<p class="lead">The best of the group, ${when}. Tap a name for that golfer's stats. Use Year above for a single season.</p>
+    return `<p class="lead">The best of the group since 2017: ${D.rounds.length.toLocaleString()} rounds, the latest on ${fmtDate(latest)}. Tap a name for that golfer's stats.</p>
     <div class="boards">
       ${board("Lowest rounds", "Best 18-hole scores.", lowest, r => bar(r.player, r.score, at(r)))}
       ${board("Best average", `Average 18-hole score, ${min} or more full rounds.`, by(s => s.avg18, s => s.full.length >= min, true), s => bar(s.p, fmt(s.avg18), plural(s.full.length, "round")))}

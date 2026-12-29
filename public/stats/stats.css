@@ -201,7 +201,7 @@ body.hp-open { overflow: hidden; }
 .hr .ix small.muted { font-weight: 400; }
 
 /* ---------- My stats, The best, and tap-friendly help (Dec 29, 2026) ---------- */
-body[data-view="me"] .filters { display: none; }
+body[data-view="me"] .filters, body[data-view="best"] .filters { display: none; }
 #more-tab { min-height: 40px; padding: 0 10px; border: 0; border-radius: 8px; background: #1b3f32; color: #e6efe9; font: 600 14px/1 Inter, system-ui, sans-serif; cursor: pointer; }
 #more-tab.on { background: #2a5c48; color: #fff; } #more-tab option { background: #fff; color: #15211a; }
 .mehead { display: flex; justify-content: space-between; align-items: end; gap: 12px 24px; flex-wrap: wrap; }
@@ -242,7 +242,7 @@ button.kpi:hover { background: var(--brand-soft); } button.kpi[aria-expanded="tr
 }
 .me-pick .field, .me-pick select { min-width: 0; width: 100%; }
 /* The best always covers the whole group, so only Year applies there. */
-body[data-view="best"] .filters label:not(:has(#f-year)) { display: none; } body[data-view="best"] .filters { grid-template-columns: minmax(150px, 260px) 1fr; align-items: center; } body[data-view="best"] .filters p { grid-column: auto; }
+
 .hp-side .reslist { max-height: 300px; flex: 0 0 auto; }
 .reslist .fg { display: inline-flex; gap: 3px; min-width: 0; }
 /* the pop-up's picture */
