@@ -103,10 +103,10 @@ export function makeGolferViews(H) {
     // Strengths and weaknesses against the group
     const rows = [3, 4, 5].map(k => { const mine = holes.filter(h => h.par === k), them = gHoles.filter(h => h.par === k); return { k, n: mine.length, m: avg(mine.map(h => h.diff)), g: avg(them.map(h => h.diff)) }; }).filter(r => r.n);
     const edge = rows.filter(r => r.n >= 18 && Number.isFinite(r.g)).toSorted((x, z) => (x.m - x.g) - (z.m - z.g));
-    const share = k => holes.length ? c[k] / holes.length : 0, gc = resultCounts(gHoles), gShare = k => gHoles.length ? gc[k] / gHoles.length : 0;
+    const share = k => holes.length ? c[k] / holes.length : 0;
     const strokes = section("strokes", "Where the strokes go", edge.length > 1 ? `Strongest on par ${edge[0].k}s, weakest on par ${edge.at(-1).k}s` : `${signed(s.over)} per hole`, `
-      <h3 class="subhead">Compared with the rest of the group</h3>${table(["Holes", ["Played"], ["Your average"], ["Group"], ["Difference"]], rows.map(r => { const d = r.m - r.g; return `<tr><td>Par ${r.k}s</td><td class="n">${r.n}</td><td class="n">${signed(r.m)}</td><td class="n">${Number.isFinite(r.g) ? signed(r.g) : "–"}</td><td class="n"><b class="${d < 0 ? "hc-better" : "hc-worse"}">${Number.isFinite(d) ? `${fmt(Math.abs(d), 2)} ${d < 0 ? "better" : "worse"}` : "–"}</b></td></tr>`; }).join(""), "nosort")}
-      <h3 class="subhead">How the holes finish</h3>${hbars(RESULTS.map(k => ({ label: LABEL[k], v: share(k) * 100, color: COLORS[k], note: `${pct(c[k], holes.length)} · group ${fmt(gShare(k) * 100)}%` })))}
+      <h3 class="subhead">Compared with the rest of the group</h3>${table(["Holes", ["Played"], ["You"], ["Group"], ["Difference"]], rows.map(r => { const d = r.m - r.g; return `<tr><td>Par ${r.k}s</td><td class="n">${r.n}</td><td class="n">${signed(r.m)}</td><td class="n">${Number.isFinite(r.g) ? signed(r.g) : "–"}</td><td class="n"><b class="${d < 0 ? "hc-better" : "hc-worse"}">${Number.isFinite(d) ? `${fmt(Math.abs(d), 2)} ${d < 0 ? "better" : "worse"}` : "–"}</b></td></tr>`; }).join(""), "nosort")}
+      <h3 class="subhead">How the holes finish</h3>${hbars(RESULTS.map(k => ({ label: LABEL[k], v: share(k) * 100, color: COLORS[k], note: `${c[k].toLocaleString()} · ${c[k] && share(k) < .001 ? fmt(share(k) * 100, 2) + "%" : pct(c[k], holes.length)}` })))}
       <h3 class="subhead">After the tee shot and approach (par 4s and 5s)</h3>${flow(holes)}<h3 class="subhead">Par 3s</h3>${flow(holes, true)}`);
 
     // Courses

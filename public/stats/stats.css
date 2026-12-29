@@ -267,3 +267,5 @@ table.data > thead th { z-index: 2; }
 #map .leaflet-popup-content { margin: 14px 18px 14px 16px; } #map .leaflet-popup-close-button { color: var(--ink); width: 32px; height: 32px; font-size: 20px; line-height: 30px; }
 .pin { display: grid; gap: 4px; font: 14px/1.4 system-ui, sans-serif; } .pin-t { font-size: 16px; padding-right: 14px; } .pin .nb { white-space: nowrap; } #map .pin a { color: var(--brand2); font-weight: 700; padding: 6px 0 2px; }
 @media (max-width: 700px) { #map:has(.leaflet-popup) .leaflet-control-container { visibility: hidden; } }
+/* phone: the label and count go above a full-width bar */
+@media (max-width: 700px) { .sb-row { grid-template-columns: 1fr auto; gap: 3px 10px; margin: 10px 0; } .sb-row .sb { grid-column: 1 / -1; grid-row: 2; } }
