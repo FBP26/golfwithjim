@@ -3,7 +3,7 @@
 // Hole outlines come from OpenStreetMap (saved as holes/<course>.json); imagery from Esri World Imagery.
 import { loadData, cachedData, expand, esc, toPar, fmtDate, resultName, RESULTS } from "./golf-data.js?v=20261215b";
 import { slugOf as slug, esriTile, wantsSummer, choosePhotos, photoDates, summerSet, summerLayers } from "./photos.js?v=20261229e";
-import { driveMark } from "./drive.js?v=20261229l";
+import { driveMark } from "./drive.js?v=20261229m";
 
 const $ = s => document.querySelector(s);
 const LABEL = { eagle: "Eagle+", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple+" };
@@ -200,8 +200,6 @@ function drawHole(h, par) {
   };
   for (const t of mark.turns) spot(t.at, mark.drive ? `${t.yards} from drive` : `${t.yards} to the turn`, -70);
   if (mark.drive) spot(mark.drive.at, `${mark.drive.yards} drive`, -54);
-  const sideNote = $("#t-view").dataset;
-  sideNote.measured = Math.round(pathLen(h.line) * YD);
   return line;
 }
 function drawOverview(g, info) {
@@ -300,12 +298,8 @@ function render() {
   }
   const h = card.find(x => x.hole === state.hole) || {}, s = holeStats(course, state.hole);
   const birdies = s.hs.filter(x => x.diff < 0).sort((a, b) => b.round.date.localeCompare(a.round.date));
-  const measured = Number($("#t-view").dataset.measured) || null;
-  $("#t-title").textContent = `Hole ${state.hole} · Par ${h.par}${all ? "" : h.yards ? ` · ${h.yards} yds` : ""}`;
-  $("#t-side").innerHTML = `<section class="card">
-      <div class="holehead"><span class="hnum">${state.hole}</span><div><b>Par ${h.par}</b>${h.handicap ? ` · Hcp ${h.handicap}` : ""}${rank.get(state.hole) ? ` · <span title="By how far over par ${esc(state.player || "the group")} plays it">${ordinal(rank.get(state.hole))} hardest here</span>` : ""}</div></div>
-      ${!gh ? `<p class="notice warn">No map of this hole yet.<span class="owner-only"> Know where it goes? <button type="button" class="btn primary" data-act="tdraw">Draw this hole</button></span></p>` : gh.mine ? `<p class="muted small owner-only">You drew this hole (saved on this device). <button type="button" class="btn" data-act="tdraw">Redraw</button> <button type="button" class="btn" data-act="tdel">Delete</button></p>` : `<p class="muted small owner-only">${measured && h.yards && Math.abs(measured - h.yards) / h.yards > 0.15 ? `The line on the map measures about ${measured} yds; the card says ${h.yards} from the ${esc(state.tees || baseTee(course))} tees. ` : ""}Tee or green in the wrong spot? <button type="button" class="btn" data-act="tdraw">Adjust the line</button></p>`}
-    </section>
+  $("#t-title").textContent = `Hole ${state.hole} · Par ${h.par}${h.handicap ? ` · Hcp ${h.handicap}` : ""}`;
+  $("#t-side").innerHTML = `${gh ? "" : `<p class="notice warn">No map of this hole yet.</p>`}
     <section class="card"><h3>How ${esc(state.player || "the group")} plays it</h3>
       ${s.hs.length ? `<div class="kp3"><div><b>${s.avg.toFixed(2)}</b><span>avg score</span></div><div><b>${s.over >= 0 ? "+" : ""}${s.over.toFixed(2)}</b><span>vs par</span></div><div><b>${s.hs.length}</b><span>times played</span></div></div>
       ${resultBar(s.c, s.hs.length)}
@@ -313,7 +307,6 @@ function render() {
       ${birdies.length ? `<h4>Birdies or better (${birdies.length})</h4><ul class="blist">${birdies.slice(0, 8).map(x => `<li><b>${esc(x.round.player)}</b> · ${fmtDate(x.round.date)}</li>`).join("")}</ul>` : `<p class="muted">No birdies here yet.</p>`}` : `<p class="muted">No scores on this hole yet${state.player ? ` for ${esc(state.player)}` : ""}.</p>`}
     </section>`;
 }
-const ordinal = n => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || "th"}`;
 async function loadGeo(course) {
   if (!index.has(course)) return null;
   if (cache.has(course)) return cache.get(course);
@@ -412,7 +405,8 @@ function renderTrace() {
   $("#t-side").innerHTML = `<section class="card"><h3>Draw hole ${state.hole} · Par ${card.par ?? "?"}${card.yards ? ` · ${card.yards} yds` : ""}</h3>
     <p>${step}</p><p class="muted">Drag and pinch the map to find the hole. Other holes are shown in white.</p>
     ${yd ? `<p><b>${yd} yds</b> on the map${card.yards ? ` (card says ${card.yards}${Math.abs(yd - card.yards) / card.yards > 0.15 ? ", check the tee and green" : ""})` : ""}</p>` : ""}
-    <div class="row"><button type="button" class="btn" data-act="tundo" ${pts.length ? "" : "disabled"}>Undo tap</button><button type="button" class="btn primary" data-act="tsave" ${pts.length > 1 ? "" : "disabled"}>Save</button><button type="button" class="btn" data-act="tclear" ${pts.length ? "" : "disabled"}>Start over</button><button type="button" class="btn" data-act="tcancel">Cancel</button></div></section>`;
+    <div class="row"><button type="button" class="btn" data-act="tundo" ${pts.length ? "" : "disabled"}>Undo tap</button><button type="button" class="btn primary" data-act="tsave" ${pts.length > 1 ? "" : "disabled"}>Save</button><button type="button" class="btn" data-act="tclear" ${pts.length ? "" : "disabled"}>Start over</button><button type="button" class="btn" data-act="tcancel">Cancel</button></div>
+    ${myTraces(state.course)[state.hole] ? `<p class="muted small">This is your own line, saved on this device only.</p><div class="row"><button type="button" class="btn" data-act="tsend">Send to Claude</button><button type="button" class="btn" data-act="tdel">Go back to the original</button></div>` : ""}</section>`;
 }
 function traceEnd() { trace = null; setMovable(false); }
 function writeHash() { const p = new URLSearchParams({ c: state.course, h: state.hole }); if (state.player) p.set("p", state.player); if (state.tees) p.set("t", state.tees); history.replaceState(null, "", `#${p}`); }
@@ -431,10 +425,16 @@ $("#t-side").addEventListener("click", async e => {
   if (a === "tclear") { trace.pts = []; trace.edit = false; renderTrace(); return; }
   if (a === "tcancel") { traceEnd(); render(); return; }
   if (a === "tsave") { const t = myTraces(state.course); t[state.hole] = trace.pts.map(([la, lo]) => [+la.toFixed(6), +lo.toFixed(6)]); saveTraces(state.course, t); traceEnd(); geo = await courseGeo(state.course); render(); return; }
-  if (a === "tdel") { const t = myTraces(state.course); delete t[state.hole]; saveTraces(state.course, t); geo = await courseGeo(state.course); render(); return; }
+  if (a === "tdel") { traceEnd(); const t = myTraces(state.course); delete t[state.hole]; saveTraces(state.course, t); geo = await courseGeo(state.course); render(); return; }
   if (a === "tsend") { const txt = `Hole drawings for ${state.course}:\n${JSON.stringify(myTraces(state.course))}`; try { await navigator.clipboard.writeText(txt); e.target.textContent = "Copied. Paste it to Claude"; } catch { prompt("Copy this and paste it to Claude:", txt); } return; }
 });
 $("#t-side").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) { e.preventDefault(); state.hole = Number(b.dataset.go); render(); scrollTo({ top: 0, behavior: "smooth" }); } });
+// Editing a hole's line is kept out of sight: press and hold the hole's title for a second to open it.
+{ const title = $("#t-title"); let timer = 0, from = null; const stop = () => { clearTimeout(timer); timer = 0; title.classList.remove("holding"); };
+  title.addEventListener("pointerdown", e => { if (e.button || trace || !state.hole) return; from = [e.clientX, e.clientY]; title.classList.add("holding"); timer = setTimeout(() => { stop(); traceStart(); }, 1000); });
+  title.addEventListener("pointermove", e => { if (timer && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 12) stop(); });
+  for (const k of ["pointerup", "pointerleave", "pointercancel"]) title.addEventListener(k, stop);
+  title.addEventListener("contextmenu", e => { if (state.hole) e.preventDefault(); }); }
 $("#t-prev").addEventListener("click", () => go(-1));
 $("#t-next").addEventListener("click", () => go(1));
 document.addEventListener("keydown", e => { if (e.target.closest("input, select, textarea")) return; if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); });

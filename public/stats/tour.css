@@ -8,7 +8,8 @@ body.tour main { max-width: min(1500px, 100%); padding: 16px 20px 40px; }
 .tour-view { position: relative; width: 100%; aspect-ratio: 3 / 4; max-height: 78vh; overflow: hidden; border-radius: 10px; background: #0b120e; touch-action: pan-y; }
 .tour-map { position: absolute; transform-origin: 50% 50%; background: #0b120e; }
 .tour-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
-.tour-title { font-weight: 800; font-size: 18px; text-align: center; }
+.tour-title { font-weight: 800; font-size: 18px; text-align: center; padding: 10px 4px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: opacity .2s; }
+.tour-title.holding { opacity: .45; transition: opacity 1s; }
 .tour-attr { position: absolute; right: 4px; bottom: 3px; z-index: 500; font-size: 9px; color: rgba(255,255,255,.55); pointer-events: none; }
 .tour-side { display: flex; flex-direction: column; gap: 14px; }
 .tour-side h2 { margin: 0 0 6px; font-size: 22px; }
@@ -16,10 +17,6 @@ body.tour main { max-width: min(1500px, 100%); padding: 16px 20px 40px; }
 .tour-side h4 { margin: 14px 0 6px; font-size: 14px; }
 .tour-side .big { font-size: 18px; font-weight: 700; margin: 4px 0; }
 .tour-side .small { font-size: 12.5px; }
-.holehead { display: flex; gap: 14px; align-items: center; }
-.holehead .hnum { width: 54px; height: 54px; border-radius: 50%; background: var(--brand2); color: #fff; font-size: 26px; font-weight: 800; display: grid; place-items: center; flex: none; }
-.holehead b { font-size: 18px; }
-.holehead .on { color: var(--ink); font-weight: 700; }
 .kp3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
 .kp3 > div { background: var(--bg); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; }
 .kp3 b { font-size: 22px; }
