@@ -217,22 +217,25 @@ function overview() {
 const kpi = (v, l) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
 // After the fairway and green: tracked par 4s and 5s, grouped by tee shot and approach.
 const FLOW_OUT = [["good", "Birdie+", "var(--birdie)"], ["par", "Par", "#3d6b50"], ["bogey", "Bogey", "#b9772f"], ["worse", "Double+", "#8a3b1e"]];
+// On a par 3 the only thing better than a birdie is an ace, so it just says Birdie.
+const FLOW_OUT3 = FLOW_OUT.map(x => x[0] === "good" ? ["good", "Birdie", x[2]] : x);
 const flowOut = h => h.diff < 0 ? "good" : h.diff === 0 ? "par" : h.diff === 1 ? "bogey" : "worse";
 const FLOW_TEE = [["fw", "Fairway hit"], ["nofw", "Fairway missed"]], FLOW_APP = [["sg", "Super green"], ["g", "Green in reg"], ["miss", "Missed green"]];
 const flowTee = h => h.fir ? "fw" : "nofw", flowApp = h => h.green === "sgir" ? "sg" : h.green === "gir" ? "g" : "miss";
 const flowTracked = holes => holes.filter(h => h.fir != null && h.green != null && h.par > 3 && !h.condition);
 const flowTracked3 = holes => holes.filter(h => h.green != null && h.par === 3 && !h.condition);
 const FLOW_APP3 = [["g", "Green hit"], ["miss", "Missed green"]];
-const flowKey = `<div class="keyrow">${FLOW_OUT.map(([, l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`;
+const flowKey = outs => `<div class="keyrow">${outs.map(([, l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`;
 const pctR = (a, b) => b ? `${Math.round(100 * a / b)}%` : "–";
 function flow(holes, par3 = false) {
+  const outs = par3 ? FLOW_OUT3 : FLOW_OUT;
   const hs = par3 ? flowTracked3(holes) : flowTracked(holes);
   if (!hs.length) return `<p class="muted">No tracked ${par3 ? "par-3 greens" : "fairways and greens"} for these filters (tracking started Oct 2020).</p>`;
   const rows = par3 ? FLOW_APP3.map(([a, al]) => [al, hs.filter(h => flowApp(h) === a)]) : FLOW_TEE.flatMap(([t]) => FLOW_APP.map(([a, al]) => [`${t === "fw" ? "Fairway" : "Missed fairway"} → ${al}`, hs.filter(h => flowTee(h) === t && flowApp(h) === a)]));
   return rows.map(([l, g]) => {
-    const c = Object.fromEntries(FLOW_OUT.map(([k]) => [k, g.filter(h => flowOut(h) === k).length]));
-    return `<div class="sb-row"><span>${l}</span><div class="sb">${FLOW_OUT.map(([k, kl, col]) => c[k] ? `<span style="flex:${c[k]};background:${col}" title="${kl}: ${c[k]} of ${g.length}">${c[k] / g.length >= .09 ? pctR(c[k], g.length) : ""}</span>` : "").join("")}</div><span class="n">${g.length}</span></div>`;
-  }).join("") + flowKey;
+    const c = Object.fromEntries(outs.map(([k]) => [k, g.filter(h => flowOut(h) === k).length]));
+    return `<div class="sb-row"><span>${l}</span><div class="sb">${outs.map(([k, kl, col]) => c[k] ? `<span style="flex:${c[k]};background:${col}" title="${kl}: ${c[k]} of ${g.length}">${c[k] / g.length >= .09 ? pctR(c[k], g.length) : ""}</span>` : "").join("")}</div><span class="n">${g.length}</span></div>`;
+  }).join("") + flowKey(outs);
 }
 // Sankey: tee shot → approach → result (par 4s/5s), or tee shot → result (par 3s). Band width = number of holes.
 // Click a bar or band for its totals.
@@ -243,7 +246,7 @@ function flowSankey(holes, par3 = false) {
   const W = par3 ? 560 : 900, H = 340, nodeW = 14, gap = 14;
   const teeCol = { fw: "#3d8f5f", nofw: "#9a8a5a" }, appCol = { sg: "#c9a227", g: "#4f9dff", miss: "#7a7f86" };
   const stages = par3
-    ? [{ key: flowApp, items: FLOW_APP3, col: k => appCol[k], name: "Tee shot" }, { key: flowOut, items: FLOW_OUT, col: (k, c) => c, name: "Result" }]
+    ? [{ key: flowApp, items: FLOW_APP3, col: k => appCol[k], name: "Tee shot" }, { key: flowOut, items: FLOW_OUT3, col: (k, c) => c, name: "Result" }]
     : [{ key: flowTee, items: FLOW_TEE, col: k => teeCol[k], name: "Tee shot" }, { key: flowApp, items: FLOW_APP, col: k => appCol[k], name: "Approach" }, { key: flowOut, items: FLOW_OUT, col: (k, c) => c, name: "Result" }];
   const xs = stages.map((_, i) => 20 + i * (W - 20 - 34) / (stages.length - 1));
   const tot = hs.length, scale = (H - gap * 3) / tot;
