@@ -131,28 +131,18 @@ body.hp-open { overflow: hidden; }
 .kp3 { display: flex; gap: 18px; flex-wrap: wrap; } .kp3 div { display: flex; flex-direction: column; } .kp3 b { font-size: 22px; } .kp3 span { color: var(--muted); font-size: 12px; }
 .ht-bar.big { height: 12px; border-radius: 6px; }
 .hp-counts { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; } .hp-counts i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
-.blist { margin: 0; padding-left: 18px; }
 .hp-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; }
 @media (max-width: 700px) { .hp-box { flex-direction: column; } .hp-pic { width: 100%; } .hphoto.big { height: 52vh; } }
 
 
 
-.blist .fg { display: inline-flex; min-width: 0; vertical-align: 1px; }
 
 
-/* recent scores: date, score box, then F (left half) | G or GG (right half) under the box */
-.hp-recent { display: flex; flex-wrap: wrap; gap: 8px 6px; }
-.hp-recent > div { display: grid; grid-template-columns: 1fr 1fr; width: 46px; gap: 2px; }
-.hp-recent small { grid-column: 1 / -1; text-align: center; font-size: 10px; line-height: 1.1; color: var(--muted); white-space: nowrap; }
-.hp-recent .sc { grid-column: 1 / -1; text-align: center; padding: 3px 0; border-radius: 6px; font-weight: 700; }
-.hp-recent .fg { display: contents; }
 .fg { display: inline-flex; gap: 2px; vertical-align: 1px; }
 .fg i { font-style: normal; font-size: 10px; font-weight: 800; line-height: 14px; text-align: center; border-radius: 3px; padding: 0 3px; color: #fff; }
-.hp-recent .fg i { padding: 0; display: block; }
 .fg .fg-f { background: #3d6b50; }
 .fg .fg-g { background: #2f62c9; }
 .fg .fg-g.sg { background: #c9a227; color: #111; }
-.hp-recent .fg > span { min-height: 14px; }
 /* After the fairway and green: stacked bars + sankey */
 .sb-row { display: grid; grid-template-columns: minmax(130px, 200px) 1fr 52px; gap: 10px; align-items: center; margin: 7px 0; font-size: 14px; }
 .sb { display: flex; height: 26px; border-radius: 7px; overflow: hidden; background: var(--bg); }
@@ -162,9 +152,6 @@ body.hp-open { overflow: hidden; }
 .keyrow i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
 .sk text { fill: var(--ink); font-size: 13px; font-weight: 700; }
 .sk text.sub, .sk tspan.sub { fill: var(--muted); font-weight: 500; font-size: 11.5px; }
-/* recent-score dates: bigger, brighter, as wide as the score box */
-.hp-recent > div { width: 52px; }
-.hp-recent small { font-size: 11.5px; font-weight: 700; color: var(--ink); letter-spacing: -.02em; }
 .sk [data-ski] { cursor: pointer; }
 .sk path.sk-on { opacity: .85 !important; }
 .sk rect.sk-on { stroke: var(--ink); stroke-width: 2; }
@@ -247,3 +234,5 @@ button.kpi:hover { background: var(--brand-soft); } button.kpi[aria-expanded="tr
 .me-pick .field, .me-pick select { min-width: 0; width: 100%; }
 /* The best always covers the whole group, so only Year applies there. */
 body[data-view="best"] .filters label:not(:has(#f-year)) { display: none; } body[data-view="best"] .filters { grid-template-columns: minmax(150px, 260px) 1fr; align-items: center; } body[data-view="best"] .filters p { grid-column: auto; }
+.hp-side .reslist { max-height: 300px; flex: 0 0 auto; }
+.reslist .fg { display: inline-flex; gap: 3px; min-width: 0; }

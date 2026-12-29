@@ -7,7 +7,7 @@ import { driveMark } from "./drive.js?v=20261229q";
 import { publishedLines, withLines, withPublished, isPublished, publishLine } from "./hole-lines.js?v=20261229p";
 
 const $ = s => document.querySelector(s);
-const LABEL = { eagle: "Eagle+", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple+" };
+const LABEL = { eagle: "Eagle", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple+" };
 let D = null, index = new Set(), geo = null;
 const state = { course: "", hole: 0, tees: "", player: "" };
 const cache = new Map();

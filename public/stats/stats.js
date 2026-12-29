@@ -5,7 +5,7 @@ import { makeGolferViews } from "./golfer.js?v=20261229s";
 
 const $ = s => document.querySelector(s);
 const COLORS = { eagle: "var(--eagle)", birdie: "var(--birdie)", par: "#7f9c8a", bogey: "#e9b679", double: "var(--double)", triple: "var(--triple)" };
-const LABEL = { eagle: "Eagle+", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple+" };
+const LABEL = { eagle: "Eagle", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple+" };
 const VIEWS = [["me", "My stats"], ["best", "The best"], ["handicaps", "Handicaps"], ["trophies", "Trophy room"], ["course", "Course"]];
 const MORE = [["overview", "Group overview"], ["rounds", "All rounds"], ["holes", "Holes"], ["years", "Years"], ["golfers", "Golfers"], ["map", "Map"]];
 let D = null;
@@ -682,7 +682,7 @@ function holePopup(course, n) {
   const fir = hs.filter(h => h.fir != null && h.par > 3), gir = hs.filter(h => h.green != null);
   const holesHere = [...new Set(D.rounds.filter(r => r.course === course).flatMap(r => r.holes.map(h => h.hole)))].sort((a, b) => a - b);
   const i = holesHere.indexOf(n), prev = holesHere[i - 1], next = holesHere[i + 1];
-  const great = hs.filter(h => h.diff < 0), who = state.player || "the group";
+  const top = [...hs].sort((a, b) => a.diff - b.diff || b.r.date.localeCompare(a.r.date) || a.r.player.localeCompare(b.r.player)), who = state.player || "the group"; // best result first, then the newest
   const seg = k => c[k] ? `<i class="r-${k}" style="flex:${c[k]}" title="${LABEL[k]} ${c[k]}"></i>` : "";
   let el = document.querySelector("#holepop");
   if (!el) { el = document.createElement("div"); el.id = "holepop"; document.body.append(el); }
@@ -696,8 +696,7 @@ function holePopup(course, n) {
       <div class="ht-bar big">${RESULTS.map(seg).join("")}</div>
       <div class="hp-counts">${RESULTS.filter(k => c[k]).map(k => `<span><i class="r-${k}"></i>${LABEL[k]} ${c[k]}</span>`).join("")}</div>
       <div class="kp3">${fir.length ? `<div><b>${pct(fir.filter(h => h.fir).length, fir.length)}</b><span>fairways</span></div>` : ""}${gir.length ? `<div><b>${pct(gir.filter(h => h.green !== "miss").length, gir.length)}</b><span>greens in reg</span></div><div><b>${gir.filter(h => h.green === "sgir").length}</b><span>super greens</span></div>` : ""}</div>
-      <h4>Recent scores</h4><div class="hp-recent">${hs.slice(0, 12).map(h => `<div title="${esc(h.r.player)} · ${fmtDate(h.r.date)}"><small>${Number(h.r.date.slice(5, 7))}/${Number(h.r.date.slice(8, 10))}/${h.r.date.slice(2, 4)}</small><span class="sc r-${resultName(h.diff)}">${h.score}</span>${fgMarks(h)}</div>`).join("")}</div>
-      ${great.length ? `<h4>Birdies or better (${great.length})</h4><ul class="blist">${great.slice(0, 8).map(x => `<li><b>${esc(x.r.player)}</b> · ${LABEL[resultName(x.diff)].replace("+", "")} · ${fmtDate(x.r.date)} ${fgMarks(x)}</li>`).join("")}</ul>` : `<p class="muted">No birdies here yet.</p>`}`
+      <h4>Top scores</h4><div class="reslist" tabindex="0" role="region" aria-label="Top scores"><table class="data"><thead><tr><th>Name</th><th>Result</th><th>Date</th><th></th></tr></thead><tbody>${top.map(x => `<tr><td>${esc(x.r.player)}</td><td><span class="res r-${resultName(x.diff)}">${x.score === 1 ? "Ace" : LABEL[resultName(x.diff)].replace("+", "")} · ${x.score}</span></td><td>${fmtDate(x.r.date)}</td><td>${fgMarks(x)}</td></tr>`).join("")}</tbody></table></div>`
       : `<p class="muted">No scores on this hole${state.player ? ` for ${esc(state.player)}` : ""} yet.</p>`}
       <div class="hp-nav"><button type="button" class="btn" data-dir="prev" ${prev ? `data-hpgo="${prev}"` : "disabled"}>← Hole ${prev || ""}</button><button type="button" class="btn" data-dir="next" ${next ? `data-hpgo="${next}"` : "disabled"}>Hole ${next || ""} →</button><a class="btn" href="${tourLink(course, n)}">Open in Hole preview</a></div>
     </div></div>`;
