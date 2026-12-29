@@ -35,3 +35,14 @@ export function summerLayers(L, set) {
     return lay;
   });
 }
+// Esri has sharp imagery to zoom 19 in most of the US but only to 17-18 in some places (Costa Rica, Mexico...).
+// Past that it sends a small grey "Map data not yet available" tile, so find the deepest real zoom for each course.
+const nativeP = new Map();
+export function nativeZoom(course, lat, lon) {
+  if (!nativeP.has(course)) nativeP.set(course, (async () => {
+    const n = z => 2 ** z, r = lat * Math.PI / 180;
+    for (const z of [19, 18, 17]) { try { const b = await (await fetch(esriTile(z, Math.floor((lon + 180) / 360 * n(z)), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n(z))))).blob(); if (b.size > 4000) return z; } catch { return 19; } }
+    return 16;
+  })());
+  return nativeP.get(course);
+}

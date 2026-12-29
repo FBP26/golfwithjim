@@ -1,5 +1,6 @@
 import { loadData, cachedData, expand, resultName, RESULTS, toPar, esc, fmtDate } from "./golf-data.js?v=20261229p";
-import { esriTile, wantsSummer, summerSet } from "./photos.js?v=20261229e";
+import { esriTile, wantsSummer, choosePhotos, photoDates, summerSet, nativeZoom } from "./photos.js?v=20261229f";
+import { drawHolePicture } from "./hole-pic.js?v=20261229a";
 import { withPublished } from "./hole-lines.js?v=20261229p";
 import { makeGolferViews } from "./golfer.js?v=20261229s";
 
@@ -628,35 +629,23 @@ const geoP = new Map();
 const holeGeo = course => { if (!geoP.has(course)) geoP.set(course, holeIndex().then(ix => ix.has(course) ? fetch(`holes/${course.replace(/[^a-z0-9]+/gi, "_")}.json`, { cache: "no-cache" }).then(r => r.json()) : null).catch(() => null).then(g => withPublished(g, course))); return geoP.get(course); };
 const tourLink = (course, n) => `tour.html#${new URLSearchParams({ c: course, h: n })}`;
 const holePh = (course, n, cls = "") => `<div class="hphoto ${cls}" data-c="${esc(course)}" data-h="${n}"></div>`;
-function photoHTML(line, w, h, maxZ = 17, marks = false, summer = null) {
+function photoHTML(line, w, h, summer = null) {
   const R = Math.PI / 180, merc = (p, z) => { const s = 256 * 2 ** z; return [(p[1] + 180) / 360 * s, (1 - Math.log(Math.tan(p[0] * R) + 1 / Math.cos(p[0] * R)) / Math.PI) / 2 * s]; };
   const tee = line[0], green = line.at(-1), lat = (tee[0] + green[0]) / 2;
   let len = 0; for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i]; len += Math.hypot((b[1] - a[1]) * 111320 * Math.cos(a[0] * R), (b[0] - a[0]) * 110540); }
   const [dx, dy] = [(green[1] - tee[1]) * Math.cos(lat * R), green[0] - tee[0]];
   const brg = Math.atan2(dx, dy) / R;
   const zf = Math.min(18.5, Math.log2(156543.03 * Math.cos(lat * R) * h * 0.8 / Math.max(len, 60)));
-  const z = Math.min(maxZ, Math.floor(zf)), s = 2 ** (zf - z);
+  const z = Math.min(17, Math.floor(zf)), s = 2 ** (zf - z);
   const px = line.map(p => merc(p, z)), cx = (Math.min(...px.map(p => p[0])) + Math.max(...px.map(p => p[0]))) / 2, cy = (Math.min(...px.map(p => p[1])) + Math.max(...px.map(p => p[1]))) / 2;
   const r = Math.hypot(w, h) / 2 / s + 8;
   let tiles = "";
   const lay = (level, url) => { const t = 256 * 2 ** (z - level);
     for (let tx = Math.floor((cx - r) / t); tx <= Math.floor((cx + r) / t); tx++) for (let ty = Math.floor((cy - r) / t); ty <= Math.floor((cy + r) / t); ty++) {
       const src = url(level, tx, ty); if (src) tiles += `<img loading="lazy" alt="" src="${src}" style="left:${tx * t - cx}px;top:${ty * t - cy}px;width:${t}px;height:${t}px">`; } };
-  if (summer) { const top = Math.max(16, Math.min(18, marks ? z : z - 1)); lay(top - 1, summer.url); lay(top, summer.url); } else lay(z, esriTile);
+  if (summer) { const top = Math.max(16, Math.min(18, z - 1)); lay(top - 1, summer.url); lay(top, summer.url); } else lay(z, esriTile);
   const pts = px.map(p => `${(p[0] - cx).toFixed(1)},${(p[1] - cy).toFixed(1)}`).join(" "), [gx, gy] = [px.at(-1)[0] - cx, px.at(-1)[1] - cy], [tx0, ty0] = [px[0][0] - cx, px[0][1] - cy];
-  // yard markers back from the green, as on the Hole preview page (large pictures only)
-  let yds = "";
-  if (marks) {
-    const seg = (a, b) => Math.hypot((b[1] - a[1]) * 111320 * Math.cos(a[0] * R), (b[0] - a[0]) * 110540);
-    for (const yd of [100, 150, 200, 250, 300]) {
-      let left = yd / 1.09361, pt = null; if (left > len - 40) continue;
-      for (let i = line.length - 1; i > 0 && !pt; i--) { const d = seg(line[i], line[i - 1]); if (left <= d) { const t = left / d; pt = [line[i][0] + (line[i - 1][0] - line[i][0]) * t, line[i][1] + (line[i - 1][1] - line[i][1]) * t]; } else left -= d; }
-      if (!pt) continue;
-      const m = merc(pt, z), x = (m[0] - cx).toFixed(1), y = (m[1] - cy).toFixed(1);
-      yds += `<circle cx="${x}" cy="${y}" r="${4 / s}" fill="#ffcf3a" stroke="#111" stroke-width="${0.8 / s}"/><text transform="translate(${x},${y}) rotate(${brg}) scale(${1 / s})" x="10" y="5" fill="#ffe27a" stroke="rgba(0,0,0,.85)" stroke-width="3" paint-order="stroke" font-size="14" font-weight="800" font-family="system-ui,sans-serif">${yd}</text>`;
-    }
-  }
-  return `<div class="hp-rot" style="transform:translate(${w / 2}px,${h / 2}px) rotate(${-brg}deg) scale(${s})">${tiles}<svg width="1" height="1" style="overflow:visible"><polyline points="${pts}" fill="none" stroke="#fff" stroke-width="${2.2 / s}" stroke-dasharray="${5 / s} ${4 / s}" opacity=".9"/><circle cx="${tx0}" cy="${ty0}" r="${3.5 / s}" fill="#4f9dff" stroke="#fff" stroke-width="${1 / s}"/><circle cx="${gx}" cy="${gy}" r="${4 / s}" fill="#f2d33c" stroke="#111" stroke-width="${1 / s}"/>${yds}</svg></div>`;
+  return `<div class="hp-rot" style="transform:translate(${w / 2}px,${h / 2}px) rotate(${-brg}deg) scale(${s})">${tiles}<svg width="1" height="1" style="overflow:visible"><polyline points="${pts}" fill="none" stroke="#fff" stroke-width="${2.2 / s}" stroke-dasharray="${5 / s} ${4 / s}" opacity=".9"/><circle cx="${tx0}" cy="${ty0}" r="${3.5 / s}" fill="#4f9dff" stroke="#fff" stroke-width="${1 / s}"/><circle cx="${gx}" cy="${gy}" r="${4 / s}" fill="#f2d33c" stroke="#111" stroke-width="${1 / s}"/></svg></div>`;
 }
 async function fillPhotos(root = document) {
   for (const el of root.querySelectorAll(".hphoto:not([data-done])")) {
@@ -664,12 +653,22 @@ async function fillPhotos(root = document) {
     Promise.all([holeGeo(el.dataset.c), wantsSummer() ? summerSet(el.dataset.c) : null]).then(([g, summer]) => {
       const n = Number(el.dataset.h), gh = g?.holes?.find(x => x.n === n) || (n > 9 ? g?.holes?.find(x => x.n === n - 9) : null);
       if (!gh?.line?.length) { el.classList.add("hp-none"); return; }
-      const w = el.clientWidth || 120, h = el.clientHeight || 180;
-      const big = el.classList.contains("big");
-      el.innerHTML = photoHTML(gh.line, w, h, big ? 18 : 17, big, summer);
+      if (el.classList.contains("big")) { bigPhoto(el, gh.line, summer); return; }
+      el.innerHTML = photoHTML(gh.line, el.clientWidth || 120, el.clientHeight || 180, summer);
     });
   }
 }
+// The pop-up's picture, with everything Hole preview shows.
+async function bigPhoto(el, line, summer) {
+  const course = el.dataset.c, n = Number(el.dataset.h), tees = [...(D.layouts.get(course) || [])], find = card => card.find(h => h.hole === n);
+  const base = find(D.layouts.get(course)?.get("White") || tees[0]?.[1] || []), dates = await photoDates(course), native = summer ? 19 : await nativeZoom(course, ...line.at(-1));
+  if (!el.isConnected) return;
+  const rows = tees.map(([t, card]) => [t, find(card)?.yards]).filter(r => r[1]).sort((a, b) => b[1] - a[1]).map(([t, y]) => [t, `${y} yds`]);
+  drawHolePicture(el, { line, par: base?.par, rows, dates, summer: dates.summer ? summer : null, native });
+}
+const redrawPhotos = () => { for (const el of document.querySelectorAll(".hphoto[data-done]")) delete el.dataset.done; fillPhotos(); };
+document.addEventListener("click", e => { const b = e.target.closest(".hphoto .mapphoto button"); if (!b || b.getAttribute("aria-pressed") === "true") return; choosePhotos(b.dataset.s === "1"); redrawPhotos(); });
+let popWidth = 0; addEventListener("resize", () => { const el = document.querySelector("#holepop .hphoto.big"); if (!el || el.clientWidth === popWidth) return; popWidth = el.clientWidth; delete el.dataset.done; fillPhotos(el.parentElement); });
 new MutationObserver(() => fillPhotos()).observe(document.body, { childList: true, subtree: true });
 
 // Click a hole picture: a large view with how the golfer (or the group) plays it, without leaving the page.

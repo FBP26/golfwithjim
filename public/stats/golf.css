@@ -59,3 +59,23 @@ table.data td.n, table.data th.n { text-align: right; font-variant-numeric: tabu
 @media (max-width: 700px) { .reslist table.data th, .reslist table.data td { padding: 6px; } .reslist table.data { font-size: 13.5px; } }
 .reslist tr:last-child td { border-bottom: 0; }
 .reslist .res { display: inline-block; min-width: 78px; text-align: center; padding: 2px 8px; border-radius: 6px; font-weight: 700; }
+/* summer / winter photo */
+.mapphoto { position: absolute; top: 10px; left: 10px; z-index: 500; display: flex; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.mapphoto button { min-height: 44px; padding: 4px 12px; border: 0; background: rgba(255,255,255,.92); color: #15211a; font: 700 14px/1.2 system-ui, sans-serif; cursor: pointer; }
+.mapphoto button small { display: block; font-size: 12px; font-weight: 500; }
+.mapphoto button[aria-pressed="true"] { background: #1f6b45; color: #fff; }
+.mapphoto button:focus-visible { outline: 2px solid #c7e04a; outline-offset: -3px; }
+.mapphoto span { padding: 6px 10px; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; }
+@media (max-width: 900px) { .mapphoto { flex-direction: column; } .mapphoto button { padding: 4px 8px; font-size: 13px; } }
+
+/* yardages on the map */
+.mapyards { position: absolute; z-index: 450; padding: 5px 9px; border-radius: 8px; background: rgba(10, 22, 16, .78); color: #fff; font: 500 14px/1.45 system-ui, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
+.mapyards[hidden] { display: none; }
+.mapyards table { border-collapse: collapse; }
+.mapyards th { padding: 0; text-align: left; font-weight: 700; }
+.mapyards td { padding: 0 0 0 10px; text-align: right; white-space: nowrap; }
+@media (max-width: 900px) { .mapyards { padding: 4px 7px; font-size: 12px; } .mapyards td { padding-left: 7px; } }
+/* black tees: black print on a light strip, so it can be read on the dark box */
+.mapyards tr.dark { color: #111; background: #eceee9; }
+.mapyards tr.dark th { padding-left: 5px; border-radius: 4px 0 0 4px; }
+.mapyards tr.dark td:last-child { padding-right: 5px; border-radius: 0 4px 4px 0; }

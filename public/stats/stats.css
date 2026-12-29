@@ -236,3 +236,9 @@ button.kpi:hover { background: var(--brand-soft); } button.kpi[aria-expanded="tr
 body[data-view="best"] .filters label:not(:has(#f-year)) { display: none; } body[data-view="best"] .filters { grid-template-columns: minmax(150px, 260px) 1fr; align-items: center; } body[data-view="best"] .filters p { grid-column: auto; }
 .hp-side .reslist { max-height: 300px; flex: 0 0 auto; }
 .reslist .fg { display: inline-flex; gap: 3px; min-width: 0; }
+/* the pop-up's picture */
+.hp-marks { position: absolute; inset: 0; pointer-events: none; font: 800 14px system-ui, sans-serif; }
+.hp-marks .yd { fill: #ffe27a; stroke: rgba(0,0,0,.85); stroke-width: 3; paint-order: stroke; }
+.hp-marks .dr { fill: #fff; font-size: 12px; font-weight: 700; text-anchor: middle; }
+.hp-marks rect { fill: rgba(0,0,0,.62); }
+.hp-credit { position: absolute; right: 4px; bottom: 3px; font-size: 9px; color: rgba(255,255,255,.55); pointer-events: none; }

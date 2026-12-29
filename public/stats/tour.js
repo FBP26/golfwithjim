@@ -2,7 +2,8 @@
 // with distances to the green and how the group has played each hole.
 // Hole outlines come from OpenStreetMap (saved as holes/<course>.json); imagery from Esri World Imagery.
 import { loadData, cachedData, expand, esc, toPar, fmtDate, resultName, RESULTS } from "./golf-data.js?v=20261229q";
-import { slugOf as slug, esriTile, wantsSummer, choosePhotos, photoDates, summerSet, summerLayers } from "./photos.js?v=20261229e";
+import { slugOf as slug, esriTile, wantsSummer, choosePhotos, photoDates, summerSet, summerLayers, nativeZoom } from "./photos.js?v=20261229f";
+import { teeStyle } from "./hole-pic.js?v=20261229a";
 import { driveMark } from "./drive.js?v=20261229q";
 import { publishedLines, withLines, withPublished, isPublished, publishLine } from "./hole-lines.js?v=20261229p";
 
@@ -133,11 +134,9 @@ function boxParts() {
   return { box, w: box.offsetWidth, h: box.offsetHeight, W, H, stay };
 }
 const putBox = (box, spot) => { box.style.visibility = spot ? "visible" : "hidden"; if (spot) { box.style.left = `${Math.round(spot[0])}px`; box.style.top = `${Math.round(spot[1])}px`; } };
-const TEE_COLORS = { blue: "#8ec5ff", red: "#ff9d94", green: "#8fe58f", gold: "#ffd75e", burgundy: "#f59ac0", silver: "#c3d0da", white: "#ffffff" };
-const teeStyle = t => { const c = (t.toLowerCase().match(/black|onyx|blue|red|green|gold|burgundy|silver|white/) || [])[0]; return c === "black" || c === "onyx" ? ' class="dark"' : c ? ` style="color:${TEE_COLORS[c]}"` : ""; };
 function yardBox(rows, lines, extra = []) {
   let box = $("#t-yards");
-  if (!box) { box = document.createElement("div"); box.id = "t-yards"; $("#t-view").append(box); }
+  if (!box) { box = document.createElement("div"); box.id = "t-yards"; box.className = "mapyards"; $("#t-view").append(box); }
   avoid = null; box.hidden = !rows.length; if (!rows.length) return;
   box.innerHTML = `<table>${rows.map(r => `<tr${teeStyle(r[0])}>${r.map((c, i) => i ? `<td>${esc(c)}</td>` : `<th scope="row">${esc(c)}</th>`).join("")}</tr>`).join("")}</table>`;
   const { w, h, W, H, stay } = boxParts(), spots = boxSpots(w, h, W, H, stay);
@@ -320,19 +319,10 @@ async function courseGeo(course) {
   const g = withTraces(await withPublished(await loadGeo(course), course), course);
   return g && nineCourse(course) ? { ...g, holes: g.holes.filter(h => h.n <= 9) } : g;
 }
-// Esri has sharp imagery to zoom 19 in most of the US but only to 17-18 in some places (Costa Rica, Mexico...).
-// Past that it sends a small grey "Map data not yet available" tile, so find the deepest real zoom for each course.
-const nativeCache = new Map();
-async function nativeZoom(lat, lon) {
-  const tile = z => { const n = 2 ** z, r = lat * Math.PI / 180; return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)}/${Math.floor((lon + 180) / 360 * n)}`; };
-  for (const z of [19, 18, 17]) { try { const b = await (await fetch(tile(z))).blob(); if (b.size > 4000) return z; } catch { return 19; } }
-  return 16;
-}
 async function setNativeZoom(course, g) {
   const p = g?.holes?.[0]?.line?.at(-1) || [Number(D.courseInfo.get(course)?.Latitude), Number(D.courseInfo.get(course)?.Longitude)];
   if (!p[0]) return;
-  if (!nativeCache.has(course)) nativeCache.set(course, await nativeZoom(p[0], p[1]));
-  const z = nativeCache.get(course);
+  const z = await nativeZoom(course, p[0], p[1]);
   if (tiles.options.maxNativeZoom !== z) { tiles.options.maxNativeZoom = z; tiles.redraw(); }
 }
 async function pickCourse(course) { state.course = course; trace = null; geo = await courseGeo(course); await showPhotos(course); render(); }
@@ -347,7 +337,7 @@ async function showPhotos(course) {
   else { far?.remove(); tiles.addTo(map); }
   $(".tour-attr").textContent = `${set ? "USDA" : "© Esri"} · © OpenStreetMap`;
   let el = $("#t-photo");
-  if (!el) { el = document.createElement("div"); el.id = "t-photo"; el.setAttribute("role", "group"); el.setAttribute("aria-label", "Photo"); $("#t-view").append(el);
+  if (!el) { el = document.createElement("div"); el.id = "t-photo"; el.className = "mapphoto"; el.setAttribute("role", "group"); el.setAttribute("aria-label", "Photo"); $("#t-view").append(el);
     el.addEventListener("click", async e => { const b = e.target.closest("button"); if (!b || b.getAttribute("aria-pressed") === "true") return; choosePhotos(b.dataset.s === "1"); await showPhotos(state.course); }); }
   const one = (x, s) => `<button type="button" data-s="${s}" aria-pressed="${Boolean(set) === Boolean(s)}">${x.season}<small>${x.when}</small></button>`;
   el.innerHTML = d.summer && d.other ? one(d.summer, 1) + one(d.other, 0) : d.other ? `<span>Photo: ${d.other.when}</span>` : "";
