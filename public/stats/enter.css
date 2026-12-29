@@ -42,7 +42,7 @@ main { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; }
 .cardgrid .cell.cur { outline: 2px solid var(--ink); outline-offset: -2px; }
 .cardgrid .cell sup { position: absolute; top: 1px; right: 3px; font-size: 9px; font-weight: 600; opacity: .8; }
 .cardgrid .tot { font-weight: 700; text-align: center; min-width: 38px; }
-.keypad { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; position: sticky; bottom: 64px; background: var(--bg); padding: 8px 0; z-index: 9; }
+.keypad { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; position: sticky; bottom: calc(var(--save-h, 64px) + env(safe-area-inset-bottom, 0px)); background: var(--bg); padding: 8px 0; z-index: 9; }
 .keypad button { min-height: 48px; border-radius: 10px; border: 1px solid var(--line2); background: var(--card); font-size: 19px; font-weight: 700; cursor: pointer; }
 .keypad button.mk { background: var(--brand-soft); font-size: 15px; }
 .desk input { width: 100%; min-width: 42px; height: 34px; border: 1px solid var(--line); border-radius: 6px; text-align: center; font-weight: 700; font-size: 15px; padding: 0; }
@@ -282,3 +282,20 @@ details.ex summary .muted { font-weight: 500; font-size: 14px; }
 .ex-form input, .ex-form select { min-height: 40px; border-radius: 8px; border: 1px solid var(--line2); background: var(--card); color: var(--ink); padding: 0 8px; font: inherit; }
 .ex-form input[type=number] { width: 84px; }
 details.ex textarea { width: 100%; border-radius: 8px; border: 1px solid var(--line2); background: var(--card); color: var(--ink); padding: 8px; font: inherit; }
+
+/* Fast taps on the score buttons and boxes shouldn't zoom the page; double-tap and pinch still work everywhere else. */
+.keypad, .keypad button, .cardgrid .cell, .kpi, .kpi button, .kcard td.kc { touch-action: manipulation; }
+.save-bar .btn { white-space: nowrap; }
+
+/* recently saved rounds */
+.recent[hidden] { display: none; }
+.recent h2 { margin: 0 0 6px; font-size: 16px; }
+.recent ul { list-style: none; margin: 0; padding: 0; }
+.recent li { padding: 7px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.recent small { color: var(--muted); font-size: 13px; white-space: nowrap; margin-left: 4px; }
+.recent .just { color: var(--brand2); font-weight: 700; }
+.recent .rs { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 2px; color: var(--muted); }
+.recent .rs span { white-space: nowrap; } .recent .rs b { color: var(--ink); } .recent .rs i { font-style: normal; font-weight: 400; color: var(--muted); }
+.recent .more-rounds { font: inherit; font-size: 14px; font-weight: 700; color: var(--brand2); background: none; border: 0; padding: 8px 0 0; min-height: 36px; cursor: pointer; }
+.toast { bottom: calc(var(--save-h, 64px) + env(safe-area-inset-bottom, 0px) + 12px); pointer-events: none; } /* clear of Save and New round */
+@media (max-width: 700px) { .recent small { margin-left: 0; } }

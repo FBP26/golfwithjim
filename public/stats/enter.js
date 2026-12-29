@@ -454,7 +454,7 @@ function kAdvance() {
   if (cursor.golfer < outing.golfers.length - 1) { cursor.golfer++; cursor.seg = 0; cursor.hole = segHoles(0, outing.golfers[cursor.golfer])[0]; return; }
   toast("Last box. Press Save when you're done.");
 }
-function kRender() { renderMode(); $("#kgrid")?.focus({ preventScroll: true }); }
+function kRender() { renderMode(); $("#kgrid")?.focus({ preventScroll: true }); followCursor(); }
 // ---------- shared across all layouts: parts (nines), per-hole access, totals ----------
 // A "part" is one nine in play order (an 18 is two parts, Out and In), like the columns on a paper card.
 function partsList() {
@@ -536,6 +536,21 @@ function kpMove(step) {
   if (step > 0) toast("Last hole. Press Save when you're done.");
 }
 
+// Keep the box being filled in view: once it gets low on the screen the page moves down with it, one row at a time.
+// The page never moves so far that the number pad would slide out from under your thumb.
+function followCursor() {
+  const cell = $("#mode .cur"); if (!cell) return;
+  const bar = $(".save-bar").getBoundingClientRect(), pad = $("#mode .keypad"), head = $(".gwj"), c = cell.getBoundingClientRect();
+  const top = getComputedStyle(head).position === "sticky" ? head.offsetHeight : 0, bottom = Math.min(bar.top, innerHeight) - (pad ? pad.offsetHeight : 0), room = bottom - top;
+  let by = 0;
+  if (pad) {
+    if (c.bottom > top + room * 0.6) by = c.bottom - (top + room * 0.6);
+    else if (c.top < top + 44) by = c.top - (top + room * 0.25);
+    if (by > 0) by = Math.max(0, Math.min(by, $("#mode .gridwrap").getBoundingClientRect().bottom + 12 - bottom));
+  } else if (c.bottom > bottom - 8) by = c.bottom - bottom + 24; else if (c.top < top + 8) by = c.top - top - 60;
+  if (Math.abs(by) > 2) scrollTo({ top: Math.max(0, scrollY + by), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
 // ---------- Phone card: holes down the side, a column per golfer, number pad at the bottom ----------
 function modeC() {
   cursor.golfer = Math.max(0, Math.min(cursor.golfer, outing.golfers.length - 1));
@@ -567,7 +582,7 @@ function keypad(k) {
   if (k === "f" || k === "g" || k === "sg") { markAt(g, cursor.seg, cursor.hole, k); renderMode(); return; }
   if (k === "del") { delete segScores(g, cursor.seg)[cursor.hole]; g.savedAt = null; saveDraft(); renderMode(); return; }
   if (!setScoreAt(g, cursor.seg, cursor.hole, Number(k))) return;
-  advanceCursor(); renderMode();
+  advanceCursor(); renderMode(); followCursor();
 }
 function advanceCursor() {
   const g = outing.golfers[cursor.golfer];
@@ -788,10 +803,10 @@ document.addEventListener("click", async event => {
     const x = outing.golfers[cursor.golfer], si = cursor.seg, h = cursor.hole, par = segMeta(si, x, h).par;
     if (!setScoreAt(x, si, h, Number(el.dataset.s))) return;
     const e = scoreAt(x, si, h); e.f = kp.f && par !== 3; e.g = par === 3 && kp.g === "sgir" ? null : kp.g; if (e.f || e.g) x.track = true; saveDraft();
-    kp.at = ""; kpMove(1); renderMode();
+    kp.at = ""; kpMove(1); renderMode(); followCursor();
   }
-  if (act === "kpback") { kp.at = ""; kpMove(-1); renderMode(); }
-  if (act === "kpnext") { kp.at = ""; kpMove(1); renderMode(); }
+  if (act === "kpback") { kp.at = ""; kpMove(-1); renderMode(); followCursor(); }
+  if (act === "kpnext") { kp.at = ""; kpMove(1); renderMode(); followCursor(); }
   if (act === "kpclear") { const x = outing.golfers[cursor.golfer]; delete segScores(x, cursor.seg)[cursor.hole]; x.savedAt = null; kp.at = ""; saveDraft(); renderMode(); }
   if (act === "nextgolfer") { cursor.golfer = Math.min(cursor.golfer + 1, outing.golfers.length - 1); renderMode(); scrollTo({ top: $("#mode").offsetTop - 10, behavior: "smooth" }); }
   if (act === "segmove") swapSeg(Number(el.dataset.seg), Number(el.dataset.seg) + Number(el.dataset.dir));
@@ -927,11 +942,12 @@ $("#golfer-picks").addEventListener("click", async e => {
 });
 $("#edit-setup").addEventListener("click", () => { outing.setupOpen = true; saveDraft(); renderSetup(); });
 $("#new-round").addEventListener("click", () => $("#new-outing").click());
+$("#new-round-bar").addEventListener("click", () => $("#new-outing").click());
 $("#new-outing").addEventListener("click", async () => {
   const unsaved = outing.golfers.some(g => g.dirty !== false && Object.keys(g.scores).length && !g.savedAt);
   if (unsaved && !await ask("Start over? Unsaved scores on this device will be cleared.")) return;
   const keep = { course: outing.course, tees: outing.tees };
-  outing = { ...freshOuting(), ...keep, segs: [], setupOpen: true }; cursor.hole = null; cursor.golfer = 0; scanRows = null; store.del("golfQuickText"); saveDraft(); renderSetup(); renderMode();
+  outing = { ...freshOuting(), ...keep, segs: [], setupOpen: true }; cursor.hole = null; cursor.golfer = 0; scanRows = null; store.del("golfQuickText"); $("#status").textContent = ""; saveDraft(); renderSetup(); renderMode(); scrollTo({ top: 0, behavior: "smooth" });
 });
 function lastTees(course) { const r = data?.rounds.filter(x => x.course === course && x.player === "Jim").at(-1); return r?.holes[0]?.tees; }
 
@@ -985,18 +1001,47 @@ $("#save").addEventListener("click", async () => {
     const body = await res.json().catch(() => ({}));
     if (res.status === 401) { store.del(KEY_KEY); throw new Error("Wrong passcode. Try saving again."); }
     if (!res.ok) throw new Error(body.details?.length ? body.details.map(d => d.error).join(" · ") : body.error || `HTTP ${res.status}`);
+    noteSaved(body.saved.map(x => x.id));
     for (const saved of body.saved) for (const g of outing.golfers) {
       if (g.id === saved.id) { g.revision = saved.revision; g.savedAt = new Date().toISOString(); }
       (g.segInfo || []).forEach(x => { if (x?.id === saved.id) { x.revision = saved.revision; g.savedAt = new Date().toISOString(); } });
     }
     saveDraft();
-    status.textContent = `Saved ${body.saved.length} round${body.saved.length > 1 ? "s" : ""}. You can keep editing; saving again updates them. For another course or day, tap New round at the top.`;
+    status.textContent = `Saved ${body.saved.length} round${body.saved.length > 1 ? "s" : ""}. You can keep editing; saving again updates them. For another course or day, tap New round.`;
     toast("Saved ✓");
-    loadData({ fresh: true }).then(d => { data = d; }).catch(() => {});
+    loadData({ fresh: true }).then(d => { data = d; renderDateSaved(); renderRecent(); }).catch(() => {});
   } catch (e) {
     status.textContent = navigator.onLine ? e.message : "You're offline. Scores are kept on this device; press Save again when you have signal.";
   } finally { $("#save").disabled = false; }
 });
+
+// ---------- recently saved rounds, newest save first ----------
+// The scores feed doesn't say when a round was saved. saved-times.json has the times up to Dec 28, 2026; saves made on this device are noted here.
+// Anything else typed in on the site (its id is a random "4" one, imported rounds have "5") was saved later on another device, so it goes on top without a time.
+const SAVED_KEY = "golfSavedTimes.v1", savedBefore = new Map();
+let recentAll = false;
+const savedHere = () => { try { return JSON.parse(store.get(SAVED_KEY) || "{}"); } catch { return {}; } };
+function noteSaved(ids) { const now = new Date().toISOString(), m = { ...savedHere(), ...Object.fromEntries(ids.map(id => [id, now])) }; store.set(SAVED_KEY, JSON.stringify(Object.fromEntries(Object.entries(m).sort((a, b) => b[1].localeCompare(a[1])).slice(0, 400)))); }
+function renderRecent() {
+  const el = $("#recent"); if (!data || !savedBefore.size) { el.hidden = true; return; }
+  const here = savedHere(), days = new Map();
+  for (const r of data.rounds) {
+    if (r.id[14] !== "4") continue;
+    const at = here[r.id] || savedBefore.get(r.id) || "", k = `${r.date}|${r.course}`;
+    if (!days.has(k)) days.set(k, { date: r.date, course: r.course, at: "", other: false, who: new Map() });
+    const d = days.get(k); if (at > d.at) d.at = at; if (!at) d.other = true;
+    if (!d.who.has(r.player)) d.who.set(r.player, []); d.who.get(r.player).push(r);
+  }
+  const list = [...days.values()].sort((a, b) => (b.other - a.other) || b.at.localeCompare(a.at) || b.date.localeCompare(a.date));
+  const when = d => { if (d.other || !d.at) return "saved on another device"; if (Date.now() - new Date(d.at) < 600000) return `<span class="just">✓ just saved</span>`; return `saved ${new Date(d.at).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`; };
+  const few = matchMedia("(max-width: 700px)").matches ? 1 : 3; // keep it short on phones
+  el.innerHTML = `<h2>Recently saved</h2><ul>${list.slice(0, recentAll ? 15 : few).map(d => `<li><div><b>${esc(d.course)}</b> · ${fmtDate(d.date)} <small>${when(d)}</small></div><div class="rs">${[...d.who].sort((a, b) => a[0].localeCompare(b[0])).map(([p, rs]) => `<span>${esc(p)} <b>${rs.sort((a, b) => a.roundNumber - b.roundNumber).map(r => r.score + (r.count < 18 ? `<i> (${r.count} holes)</i>` : "")).join(" + ")}</b></span>`).join("")}</div></li>`).join("")}</ul>${list.length > few ? `<button type="button" class="more-rounds" id="recent-more" aria-expanded="${recentAll}">${recentAll ? "Show fewer" : "Show more"}</button>` : ""}`;
+  el.hidden = !list.length;
+}
+$("#recent").addEventListener("click", e => { if (e.target.id === "recent-more") { recentAll = !recentAll; renderRecent(); } });
+fetch("saved-times.json").then(r => r.json()).then(list => { for (const [at, ids] of list) for (const id of ids) savedBefore.set(id, at); renderRecent(); }).catch(() => {});
+// The number pad sits right on top of the save bar, however tall the bar is.
+new ResizeObserver(() => document.documentElement.style.setProperty("--save-h", `${$(".save-bar").offsetHeight}px`)).observe($(".save-bar"));
 
 let toastTimer;
 function toast(message) {
@@ -1012,7 +1057,7 @@ function fillLists() {
   const cached = cachedData();
   if (cached) { data = expand(cached); fillLists(); }
   renderSetup(); renderMode();
-  try { data = await loadData(); fillLists(); renderSetup(); renderMode(); if (data.offline) $("#status").textContent = "Offline: using the last downloaded course list."; }
+  try { data = await loadData(); fillLists(); renderSetup(); renderMode(); renderRecent(); if (data.offline) $("#status").textContent = "Offline: using the last downloaded course list."; }
   catch { $("#status").textContent = "Couldn't reach the golf database. Check your connection."; }
 })();
 
