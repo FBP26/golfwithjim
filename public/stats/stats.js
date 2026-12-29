@@ -1,24 +1,28 @@
 import { loadData, cachedData, expand, resultName, RESULTS, toPar, esc, fmtDate } from "./golf-data.js?v=20261229p";
 import { esriTile, wantsSummer, summerSet } from "./photos.js?v=20261229e";
 import { withPublished } from "./hole-lines.js?v=20261229p";
+import { makeGolferViews } from "./golfer.js?v=20261229s";
 
 const $ = s => document.querySelector(s);
 const COLORS = { eagle: "var(--eagle)", birdie: "var(--birdie)", par: "#7f9c8a", bogey: "#e9b679", double: "var(--double)", triple: "var(--triple)" };
 const LABEL = { eagle: "Eagle+", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple+" };
-const VIEWS = [
-  ["overview", "Overview"], ["rounds", "Rounds"], ["best", "Best scores"], ["course", "Course"], ["holes", "Holes"],
-  ["years", "Years"], ["golfers", "Golfers"], ["map", "Map"], ["trophies", "Trophy room"], ["handicaps", "Handicaps"],
-];
+const VIEWS = [["me", "My stats"], ["best", "The best"], ["handicaps", "Handicaps"], ["trophies", "Trophy room"], ["course", "Course"]];
+const MORE = [["overview", "Group overview"], ["rounds", "All rounds"], ["holes", "Holes"], ["years", "Years"], ["golfers", "Golfers"], ["map", "Map"]];
 let D = null;
-const state = { view: "overview", player: "", year: "", course: "", window: "" };
+const state = { view: "me", player: "", year: "", course: "", window: "", me: "", span: "" };
+// Whose stats this device shows on My stats: picked once, then remembered. Jim's own devices start on Jim.
+const ME_KEY = "golfMe.v1";
+const remembered = () => { try { return localStorage.getItem(ME_KEY) || (localStorage.getItem("golfEntryKey") ? "Jim" : ""); } catch { return ""; } };
 
 // ---------- filters ----------
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   for (const k of Object.keys(state)) if (p.has(k)) state[k] = p.get(k);
+  if (!p.has("view")) { state.view = "me"; if (p.get("player") && !p.has("me")) state.me = p.get("player"); }
+  if (!state.me) state.me = remembered();
 }
 function writeHash() {
-  const p = new URLSearchParams(); for (const [k, v] of Object.entries(state)) if (v && !(k === "view" && v === "overview")) p.set(k, v);
+  const p = new URLSearchParams(); for (const [k, v] of Object.entries(state)) if (v && !(k === "view" && v === "me") && !((k === "me" || k === "span") && state.view !== "me")) p.set(k, v);
   history.replaceState(null, "", `#${p}`);
 }
 const complexOf = course => D.courseInfo.get(course)?.complex || course.split(" (")[0];
@@ -85,16 +89,60 @@ function partnersLine(r) { const p = partnersOf(r); return p.length ? `<div clas
 
 // tooltips
 const tip = $("#tip");
-document.addEventListener("mouseover", e => { const t = e.target.closest("[data-tip]"); if (!t) return; tip.innerHTML = tipStore.get(t.dataset.tip) || ""; tip.hidden = false; });
-document.addEventListener("mousemove", e => { if (tip.hidden) return; const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8); const y = e.clientY + 16 + tip.offsetHeight > innerHeight ? e.clientY - tip.offsetHeight - 10 : e.clientY + 16; tip.style.left = `${x}px`; tip.style.top = `${y}px`; });
-document.addEventListener("mouseout", e => { if (e.target.closest("[data-tip]")) tip.hidden = true; });
+document.addEventListener("pointerover", e => { if (e.pointerType !== "mouse" || tip.classList.contains("sheet")) return; const t = e.target.closest("[data-tip]"); if (!t) return; tip.innerHTML = tipStore.get(t.dataset.tip) || ""; tip.hidden = false; });
+document.addEventListener("pointermove", e => { if (tip.hidden || e.pointerType !== "mouse" || tip.classList.contains("sheet")) return; const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8); const y = e.clientY + 16 + tip.offsetHeight > innerHeight ? e.clientY - tip.offsetHeight - 10 : e.clientY + 16; tip.style.left = `${Math.max(8, x)}px`; tip.style.top = `${Math.max(8, y)}px`; });
+document.addEventListener("pointerout", e => { if (e.pointerType === "mouse" && !tip.classList.contains("sheet") && e.target.closest("[data-tip]")) tip.hidden = true; });
+// On a touch screen there's no hovering: a tap opens the same information in a panel along the bottom.
+const closeTip = () => { tip.hidden = true; tip.classList.remove("sheet"); document.querySelectorAll(".tip-on").forEach(x => x.classList.remove("tip-on")); };
+const openSheet = html => { tip.innerHTML = `<button type="button" class="tip-x" aria-label="Close">✕</button>${html}`; tip.style.left = tip.style.top = ""; tip.classList.add("sheet"); tip.hidden = false; };
+let lastPointer = "mouse"; document.addEventListener("pointerdown", e => { lastPointer = e.pointerType; }, true);
+document.addEventListener("click", e => {
+  const q = e.target.closest(".q"); if (q) { e.stopPropagation(); e.preventDefault(); openSheet(`<p><b>${esc(q.dataset.term)}</b></p><p>${TERMS[q.dataset.term]}</p>`); return; }
+  if (e.target.closest("#tip") && !e.target.closest(".tip-x")) return;
+  if (tip.classList.contains("sheet")) { closeTip(); if (e.target.closest(".tip-x")) return; }
+  if (lastPointer === "mouse" || e.target.closest("tr.clickable, a, button")) return;
+  let t = e.target.closest("[data-tip]");
+  const svg = e.target.closest("svg.chart"); // dots are small, so take the closest one to the finger
+  if (!t && svg) { let near = 26; for (const c of svg.querySelectorAll("circle[data-tip]")) { const b = c.getBoundingClientRect(), d = Math.hypot(b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY); if (d < near) { near = d; t = c; } } }
+  if (t) { closeTip(); t.classList.add("tip-on"); openSheet(tipStore.get(t.dataset.tip) || ""); }
+}, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !tip.hidden) closeTip(); });
+// Golf shorthand, explained: every column name listed here gets a "?" to tap.
+const TERMS = {
+  "FIR": "Fairways in regulation: how often the tee shot on a par 4 or 5 finished in the fairway. Tracked since October 2020.",
+  "GIR": "Greens in regulation: how often the ball was on the green with two putts left for par (in one shot on a par 3, two on a par 4, three on a par 5).",
+  "F/G": "F means the fairway was hit, G the green in regulation, and GG a super green: on the green putting for eagle.",
+  "Over/hole": "Average strokes over par on each hole. 1.00 is bogey golf, about 90 on a par 72.",
+  "Over par / hole": "Average strokes over par on each hole. 1.00 is bogey golf, about 90 on a par 72.",
+  "Avg 18": "The average score in full 18-hole rounds. Shorter rounds aren't counted.",
+  "Best 18": "The lowest score in a full 18-hole round.",
+  "+/-": "Strokes over or under par for the round. E is even par.",
+  "Hcp": "The hole's handicap on the scorecard: 1 is meant to be the hardest hole and 18 the easiest.",
+  "Index": "The estimated handicap index: the average of the best scores from the last 20, adjusted for how hard each course is. Lower is better.",
+  "Last 5 avg": "The average adjusted score from the last 5 rounds. ▼ means playing better than usual, ▲ worse. It runs higher than the index because the index only uses the best rounds.",
+  "Counts": "How many scores the index is built from. With 20 or more scores, the best 8 of the latest 20 count.",
+  "Avg vs par": "Average strokes over par across the last 20 full rounds.",
+  "Rating": "The course rating: what a scratch golfer is expected to shoot from those tees. The number shown is what that did to this score.",
+  "Slope": "How much harder the course gets for a regular golfer. 113 is average, and a higher slope helps your handicap.",
+  "Differential": "One round turned into a handicap number: 113 ÷ slope × (score − rating). Your index is the average of the best ones.",
+  "Index after": "The handicap index once that round was added, and how much it moved.",
+  "Holes/18": "Holes played divided by 18: how many full rounds' worth of golf that is.",
+  "Birdies+": "Birdies and eagles together.",
+  "Miles": "The yardage of every hole played, added up in miles.",
+};
+function addHelp() {
+  document.querySelectorAll("#view table th").forEach(th => { const t = th.textContent.trim(); if (!TERMS[t] || th.querySelector(".q")) return; th.dataset.name = t; th.insertAdjacentHTML("beforeend", ` <button type="button" class="q" data-term="${esc(t)}" aria-label="What does ${esc(t)} mean?">?</button>`); });
+}
 const tipStore = new Map(); let tipN = 0;
 const tipAttr = html => { const id = `t${tipN++}`; tipStore.set(id, html); return `data-tip="${id}"`; };
 
 // ---------- charts (plain SVG) ----------
+// Drawn at about the size they're shown, so the writing stays readable on a phone.
+const phone = () => innerWidth < 700, chartW = () => phone() ? 360 : 1400;
+let wasPhone = phone(); addEventListener("resize", () => { if (phone() !== wasPhone) { wasPhone = phone(); if (D) render(); } });
 function lineChart(points, { height = 240, yLabel = "", rolling = 0 } = {}) {
   if (!points.length) return `<p class="muted">No full 18-hole rounds for these filters.</p>`;
-  const W = 1400, H = height, L = 36, B = 22, T = 10;
+  const W = chartW(), H = phone() ? Math.min(height, 220) : height, L = 36, B = 22, T = 10;
   const ys = points.map(p => p.y), min = Math.floor(Math.min(...ys) / 5) * 5, max = Math.ceil(Math.max(...ys) / 5) * 5 || 1;
   const x = i => L + (W - L - 10) * (points.length === 1 ? .5 : i / (points.length - 1));
   const y = v => T + (H - T - B) * (1 - (v - min) / Math.max(1, max - min));
@@ -104,17 +152,17 @@ function lineChart(points, { height = 240, yLabel = "", rolling = 0 } = {}) {
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(yLabel)}">
     ${ticks.map(v => `<line class="grid" x1="${L}" x2="${W - 10}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
     ${years.map(([i, yr]) => `<text x="${x(i)}" y="${H - 6}">${yr}</text>`).join("")}
-    ${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.y)}" r="${points.length > 300 ? 2 : 3.5}" fill="${p.color || "var(--birdie)"}" opacity="${points.length > 300 ? .35 : .8}" ${p.tip ? tipAttr(p.tip) : ""}/>`).join("")}
+    ${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.y)}" r="${points.length > 300 ? 2 : phone() && points.length > 80 ? 2.5 : 3.5}" fill="${p.color || "var(--birdie)"}" opacity="${points.length > 300 ? .35 : .8}" ${p.tip ? tipAttr(p.tip) : ""}/>`).join("")}
     ${rolling ? `<polyline pointer-events="none" fill="none" stroke="var(--brand2)" stroke-width="3" stroke-linejoin="round" points="${roll.map((v, i) => `${x(i)},${y(v)}`).join(" ")}"/>` : ""}
   </svg>`;
 }
 function stackedBars(groups, keys, colors, { height = 260, labels = {} } = {}) {
   if (!groups.length) return `<p class="muted">Nothing to show.</p>`;
-  const W = 1400, H = height, L = 40, B = 34, T = 8;
+  const W = chartW(), H = phone() ? Math.min(height, 230) : height, L = 40, B = 34, T = 8;
   const max = Math.max(...groups.map(g => keys.reduce((s, k) => s + (g.values[k] || 0), 0))) || 1;
   const bw = (W - L - 10) / groups.length;
   const y = v => (H - T - B) * v / max;
-  const every = Math.ceil(groups.length / 24);
+  const every = Math.ceil(groups.length / (phone() ? 6 : 24));
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img">
     ${[0, .25, .5, .75, 1].map(f => `<line class="grid" x1="${L}" x2="${W - 10}" y1="${T + (H - T - B) * (1 - f)}" y2="${T + (H - T - B) * (1 - f)}"/><text x="${L - 6}" y="${T + (H - T - B) * (1 - f) + 4}" text-anchor="end">${Math.round(max * f)}</text>`).join("")}
     ${groups.map((g, i) => { let acc = 0; return keys.map(k => { const v = g.values[k] || 0; if (!v) return ""; const h = y(v); acc += h; return `<rect x="${L + i * bw + 1}" y="${H - B - acc}" width="${Math.max(1, bw - 2)}" height="${h}" fill="${colors[k] || "var(--brand2)"}" ${tipAttr(`<b>${esc(g.label)}</b><br>${esc(labels[k] || k)}: ${v}${g.tip ? `<br>${g.tip}` : ""}`)}/>`; }).join("") + (i % every === 0 ? `<text x="${L + i * bw + bw / 2}" y="${H - B + 14}" text-anchor="middle">${esc(g.short ?? g.label)}</text>` : ""); }).join("")}
@@ -152,7 +200,7 @@ function overview() {
       ${kpi(best ? best.score : "–", best ? `best 18 · ${esc(best.player)} ${fmtDate(best.date)}` : "best 18")}${kpi(fmt(avg(holes.map(h => h.diff)), 2), "strokes over par per hole")}
       ${kpi(pct(acc.fir, acc.firN), "fairways hit")}${kpi(pct(acc.gir, acc.girN), "greens in regulation")}${kpi(Math.round(holes.reduce((s, h) => s + (h.yards || 0), 0) / 1760).toLocaleString(), "miles played")}
     </div>
-    ${card("Scoring trend", "Every full 18-hole round, with a 10-round average line. Hover a dot for the scorecard and who you played with.", lineChart(pts, { rolling: 10, yLabel: "18-hole scores", height: 300 }))}
+    ${card("Scoring trend", "Every full 18-hole round, with a 10-round average line. Tap a dot (or point at it) for the scorecard and who played.", lineChart(pts, { rolling: 10, yLabel: "18-hole scores", height: 300 }))}
     <div class="two">
       ${card("How the holes finish", "Share of all holes by result.", hbars(RESULTS.map(k => ({ label: LABEL[k], v: counts[k], color: COLORS[k], note: `${counts[k].toLocaleString()} · ${pct(counts[k], holes.length)}` }))))}
       ${card("Average by par", "Average strokes on par 3s, 4s and 5s (and strokes over par).", hbars(byPar.map(b => ({ label: b.label, v: b.v || 0, note: `${fmt(b.v, 2)} · +${fmt(b.over, 2)}` }))))}
@@ -213,14 +261,14 @@ function flowSankey(holes, par3 = false) {
 }
 document.addEventListener("click", e => { const t = e.target.closest("[data-ski]"); if (!t) return; const w = t.closest(".sk-wrap"); w.querySelectorAll(".sk-on").forEach(x => x.classList.remove("sk-on"));
   w.querySelectorAll(`[data-ski="${t.dataset.ski}"]`).forEach(x => x.classList.add("sk-on")); const d = w.querySelector(".sk-detail"); d.classList.remove("muted"); d.innerHTML = skInfo.get(t.dataset.ski) || ""; });
-function bestHolesFor(holes) {
+function bestHolesFor(holes, limit = 100) {
   const m = new Map();
   for (const h of holes) { if (h.condition) continue; const k = `${h.round.course}|${h.hole}`; if (!m.has(k)) m.set(k, []); m.get(k).push(h); }
   const rows = [...m].map(([k, hs]) => { const [course, n] = k.split("|"), c = resultCounts(hs), last = hs.reduce((a, b) => (b.round.date > a.round.date ? b : a));
     return { course, hole: Number(n), hs, c, pts: c.birdie + 3 * c.eagle, par: last.par, yards: last.yards || 0, hcp: last.handicap || 99 }; });
   rows.sort((a, b) => (b.c.eagle + b.c.birdie) - (a.c.eagle + a.c.birdie) || b.c.eagle - a.c.eagle || b.c.par - a.c.par || b.c.bogey - a.c.bogey || b.c.double - a.c.double || a.hcp - b.hcp || b.yards - a.yards);
   if (!rows.length) return `<p class="muted">No holes for these filters.</p>`;
-  return `<div class="scroll"><table class="data bestholes"><thead><tr><th></th><th>Hole</th><th class="n">Eagle</th><th class="n">Birdie</th><th class="n">Par</th><th class="n">Bogey</th><th class="n">Double+</th><th class="n">Played</th></tr></thead><tbody>${rows.slice(0, 100).map(r => `<tr>
+  return `<div class="scroll"><table class="data bestholes"><thead><tr><th></th><th>Hole</th><th class="n">Eagle</th><th class="n">Birdie</th><th class="n">Par</th><th class="n">Bogey</th><th class="n">Double+</th><th class="n">Played</th></tr></thead><tbody>${rows.slice(0, limit).map(r => `<tr>
     <td class="ph"><a href="${tourLink(r.course, r.hole)}">${holePh(r.course, r.hole, "mini")}</a></td>
     <td><b>${esc(r.course)} #${r.hole}</b><br><span class="muted">par ${r.par}${r.yards ? ` · ${r.yards}` : ""}${r.hcp < 99 ? ` · hcp ${r.hcp}` : ""}</span></td>
     <td class="n">${r.c.eagle || ""}</td><td class="n">${r.c.birdie || ""}</td><td class="n">${r.c.par || ""}</td><td class="n">${r.c.bogey || ""}</td><td class="n">${(r.c.double + r.c.triple) || ""}</td><td class="n">${r.hs.length}</td></tr>`).join("")}</tbody></table></div>`;
@@ -235,7 +283,7 @@ let roundSort = "date";
 function roundsView() {
   const rounds = filteredRounds().slice().sort((a, b) => roundSort === "score" ? (b.full - a.full) || byBest(a, b) : b.date.localeCompare(a.date) || a.score - b.score);
   const recent = fullCards(rounds).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 16).reverse();
-  return `${card("Results by round", "The latest 16 full rounds for these filters, split by result. Hover for the card.", legend(RESULTS) + stackedBars(recent.map(r => ({ label: `${r.player} ${fmtDate(r.date)}`, short: r.date.slice(5), values: resultCounts(r.holes), tip: `${esc(r.course)} · ${r.score}` })), RESULTS, COLORS, { labels: LABEL }))}
+  return `${card("Results by round", "The latest 16 full rounds for these filters, split by result. Tap a bar, or point at it, for details.", legend(RESULTS) + stackedBars(recent.map(r => ({ label: `${r.player} ${fmtDate(r.date)}`, short: r.date.slice(5), values: resultCounts(r.holes), tip: `${esc(r.course)} · ${r.score}` })), RESULTS, COLORS, { labels: LABEL }))}
     ${card("Scores by date", `${rounds.length} rounds. Click a row for the scorecard, fairways/greens and who played that day.`, `<div class="row seg" style="margin-bottom:8px"><button type="button" data-sort="date" aria-pressed="${roundSort === "date"}">Newest first</button><button type="button" data-sort="score" aria-pressed="${roundSort === "score"}">Lowest score</button></div>
       <div class="scroll"><table class="data"><thead><tr><th>Date</th><th>Golfer</th><th>Course</th><th>Tees</th><th class="n">Holes</th><th class="n">Score</th><th class="n">Par</th><th class="n">+/-</th>${RESULTS.map(k => `<th class="n">${LABEL[k]}</th>`).join("")}</tr></thead><tbody>
       ${rounds.slice(0, 600).map(r => { const c = resultCounts(r.holes); return `<tr class="clickable" data-round="${rid(r)}"><td class="d">${fmtDate(r.date)}</td><td>${esc(r.player)}</td><td>${esc(r.course)}</td><td>${esc(r.tees)}</td><td class="n">${r.count}</td><td class="n"><b>${r.score}</b></td><td class="n">${r.par}</td><td class="n">${toPar(r.score - r.par)}</td>${RESULTS.map(k => `<td class="n">${c[k] || ""}</td>`).join("")}</tr>`; }).join("")}
@@ -248,16 +296,6 @@ document.addEventListener("click", e => {
   const r = cardById.get(row.dataset.round) || D.rounds.find(x => x.id === row.dataset.round);
   row.insertAdjacentHTML("afterend", `<tr class="expand"><td colspan="20">${scorecard(r)}${roundStrip(r)}</td></tr>`);
 });
-
-function bestView() {
-  const full = fullCards(filteredRounds()).sort((a, b) => byBest(a, b) || a.date.localeCompare(b.date)).slice(0, 100);
-  const nines = filteredRounds().filter(r => r.count === 9).sort(byBest).slice(0, 25);
-  const table = rs => `<div class="scroll"><table class="data"><thead><tr><th class="n">Score</th><th class="n">Par</th><th>Golfer</th><th>Date</th><th>Course</th><th>Tees</th><th>How</th></tr></thead><tbody>${rs.map(r => `<tr class="clickable" data-round="${rid(r)}" ${tipAttr(scorecard(r))}><td class="n"><b>${r.score}</b></td><td class="n">${r.par}</td><td>${esc(r.player)}</td><td class="d">${fmtDate(r.date)}</td><td>${esc(r.course)}</td><td>${esc(r.tees)}</td><td>${esc(summaryText(r))}</td></tr>`).join("")}</tbody></table></div>`;
-  const perPlayer = new Map(); for (const r of fullCards(filteredRounds())) { const b = perPlayer.get(r.player); if (!b || byBest(r, b) < 0) perPlayer.set(r.player, r); }
-  return `${card("Best 18-hole scores", "Lowest full rounds. Hover for the scorecard; click to open it.", table(full))}
-    <div class="two">${card("Personal bests", "Each golfer's lowest 18.", `<div class="scroll"><table class="data"><tbody>${[...perPlayer.values()].sort(byBest).map(r => `<tr class="clickable" data-round="${rid(r)}"><td>${esc(r.player)}</td><td class="n"><b>${r.score}</b></td><td class="d">${fmtDate(r.date)}</td><td>${esc(r.course)}</td></tr>`).join("")}</tbody></table></div>`)}
-    ${card("Best 9-hole rounds", "Rounds of exactly 9 holes.", table(nines))}</div>`;
-}
 
 function courseView() {
   const rounds = filteredRounds({ ignoreCourse: true });
@@ -457,10 +495,12 @@ function wxHtml(w) {
 }
 
 // WHS-style estimate where a published rating exists for the course + tees; otherwise a strokes-over-par benchmark.
-function handicapsView() {
+let hcpCache = null; // worked out once per download; My stats, The best and Handicaps all use it
+function handicapRows() {
+  if (hcpCache) return hcpCache;
   const ratings = new Map((D.ratings || []).map(r => [`${r.course}|${r.tees}|${r.gender}`, r]));
   const players = [...new Set(D.rounds.map(r => r.player))];
-  const rows = players.map(p => {
+  return hcpCache = players.map(p => {
     const full = D.rounds.filter(r => r.player === p && r.full && !r.tees.includes(" / ")).sort((a, b) => b.date.localeCompare(a.date));
     const cat = D.ratingCategories?.[p] || "M";
     // A 9-hole round on an 18-hole course uses that nine's own rating ("White F9" / "White B9"); never the 18-hole one.
@@ -504,6 +544,9 @@ function handicapsView() {
     });
     return { p, history, log, ...now, form, usual, bench, n: full.length, nineCount, last: scored[0].date };
   }).filter(Boolean).sort((a, b) => (a.index ?? 99) - (b.index ?? 99) || (a.bench ?? 99) - (b.bench ?? 99));
+}
+function handicapsView() {
+  const rows = handicapRows();
   const cutoff = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
   const active = rows.filter(r => r.last >= cutoff), shown = hcpWho === "all" ? rows : active;
   const formCell = r => { if (r.form == null) return `<span class="muted">needs 5</span>`; if (r.usual == null) return fmt(r.form); const d = Math.round(r.form * 10) / 10 - Math.round(r.usual * 10) / 10; return `${fmt(r.form)} ${Math.abs(d) < 0.05 ? `<span class="muted">even</span>` : `<span class="${d < 0 ? "hc-better" : "hc-worse"}">${d < 0 ? "▼" : "▲"} ${fmt(Math.abs(d))}</span>`}`; };
@@ -516,7 +559,7 @@ function handicapsView() {
 let hcpWhose = null;
 function hcpRounds(rows, shown) {
   const list = shown.filter(r => r.log.length); if (!list.length) return "";
-  const r = rows.find(x => x.p === (hcpWhose || state.player)) || list.toSorted((a, b) => b.n - a.n)[0];
+  const r = rows.find(x => x.p === (hcpWhose || state.player || state.me)) || list.toSorted((a, b) => b.n - a.n)[0];
   const names = [...new Set([...list, r])].sort((a, b) => a.p.localeCompare(b.p));
   const sgn = v => { const t = fmt(Math.abs(v)); return t === "0.0" ? "0.0" : `${v < 0 ? "−" : "+"}${t}`; };
   const move = c => c == null ? `<span class="muted">first index</span>` : !c ? `<span class="muted">no change</span>` : `<span class="${c < 0 ? "hc-better" : "hc-worse"}">${c < 0 ? "▼" : "▲"} ${fmt(Math.abs(c))}</span>`;
@@ -555,7 +598,7 @@ function hcpChart(rows, active, shown) {
   const pts = picked.flatMap(r => r.history), t = d => Date.parse(d);
   const t0 = Math.min(...pts.map(h => t(h.date))), t1 = Math.max(...pts.map(h => t(h.date)));
   const lo = Math.floor(Math.min(...pts.map(h => h.index)) / 5) * 5, hi = Math.ceil(Math.max(...pts.map(h => h.index)) / 5) * 5 || 5;
-  const W = 1400, H = 300, L = 36, B = 22, T = 10;
+  const W = chartW(), H = phone() ? 240 : 300, L = 36, B = 22, T = 10;
   const x = d => L + (W - L - 10) * (t1 === t0 ? .5 : (t(d) - t0) / (t1 - t0));
   const y = v => T + (H - T - B) * (1 - (v - lo) / Math.max(1, hi - lo));
   const ticks = []; for (let v = lo; v <= hi; v += (hi - lo) > 20 ? 10 : 5) ticks.push(v);
@@ -689,12 +732,34 @@ function roundStrip(r) {
   return `<div class="rstrip">${r.holes.map(h => `<a class="rs-hole" href="${tourLink(r.course, h.hole)}" title="Hole ${h.hole} · par ${h.par}${h.yards ? ` · ${h.yards} yds` : ""}">${holePh(r.course, h.hole, "small")}<span class="rs-n">${h.hole}</span><span class="rs-s r-${resultName(h.diff)}">${h.score}</span></a>`).join("")}</div>`;
 }
 
+// ---------- My stats and The best ----------
+const openSections = new Map(); let golferPages = null, golferData = null;
+function golferViews() {
+  if (golferData !== D) { golferData = D; golferPages = makeGolferViews({ D, state, esc, fmt, pct, avg, fmtDate, toPar, RESULTS, LABEL, COLORS, resultCounts, resultName, accuracy, cardsOf, fullCards, byBest, rid, scorecard, partnersOf, outingKey, complexOf, lineChart, hbars, flow, bestHolesFor, holeTile, holePh, handicapRows, summaryText, tipAttr, openSections }); }
+  return golferPages;
+}
+function showGolfer(p, remember) { state.me = p; if (remember) { try { localStorage.setItem(ME_KEY, p); } catch {} } state.view = "me"; writeHash(); render(); scrollTo({ top: 0 }); }
+document.addEventListener("change", e => {
+  if (e.target.matches("[data-mesel]") && e.target.value) showGolfer(e.target.value, !remembered());
+  if (e.target.matches("[data-span]")) { state.span = e.target.value; writeHash(); render(); }
+});
+document.addEventListener("click", e => {
+  const m = e.target.closest("[data-me]"); if (m) { showGolfer(m.dataset.me, !remembered()); return; }
+  const k = e.target.closest("[data-why]"); if (k) { const w = $("#why"), on = k.getAttribute("aria-expanded") === "true"; document.querySelectorAll("[data-why]").forEach(x => x.setAttribute("aria-expanded", "false")); if (!on) { k.setAttribute("aria-expanded", "true"); w.innerHTML = JSON.parse(w.dataset.list)[k.dataset.why]; } else w.textContent = "Tap a number to see what it means and where you rank."; return; }
+  const h = e.target.closest("[data-gohcp]"); if (h) { hcpWhose = h.dataset.gohcp; state.view = "handicaps"; writeHash(); render(); $("#hc-rounds")?.scrollIntoView({ block: "start" }); return; }
+  const c = e.target.closest("[data-mycourse]"); if (c) { state.player = state.me; state.course = c.dataset.mycourse; state.year = /^\d+$/.test(state.span) ? state.span : ""; state.window = state.span === "12m" ? "365" : ""; state.view = "course"; writeHash(); fillFilters(); render(); scrollTo({ top: 0 }); return; }
+  const a = e.target.closest("[data-secall]"); if (a) document.querySelectorAll("#view details.sec").forEach(d => { d.open = a.dataset.secall === "1"; });
+});
+document.addEventListener("toggle", e => { if (e.target.matches?.("details.sec")) { openSections.set(e.target.dataset.sec, e.target.open); if (e.target.open) applySorts(); } }, true);
+
 function render() {
   tipStore.clear(); tipN = 0; skInfo.clear(); skN = 0;
   document.querySelectorAll(".view-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === state.view)));
-  const fn = { overview, rounds: roundsView, best: bestView, course: courseView, holes: holesView, years: yearsView, golfers: golfersView, map: mapView, trophies: trophiesView, handicaps: handicapsView }[state.view] || overview;
+  const more = $("#more-tab"); if (more) { more.value = MORE.some(([k]) => k === state.view) ? state.view : ""; more.classList.toggle("on", Boolean(more.value)); }
+  document.body.dataset.view = state.view; closeTip();
+  const fn = { overview, rounds: roundsView, me: () => golferViews().meView(), best: () => golferViews().leadersView(), course: courseView, holes: holesView, years: yearsView, golfers: golfersView, map: mapView, trophies: trophiesView, handicaps: handicapsView }[state.view] || overview;
   $("#view").innerHTML = fn();
-  applySorts();
+  applySorts(); addHelp();
 }
 // ---------- click a column name to sort any table ----------
 const sorts = new Map(); // "view|card title|table #" -> { col, dir }
@@ -717,17 +782,19 @@ function sortTable(t, col, dir) {
   tb.append(...rows);
   [...t.tHead.rows[0].cells].forEach((th, i) => th.setAttribute("aria-sort", i === col ? (dir > 0 ? "ascending" : "descending") : "none"));
 }
-function applySorts() { document.querySelectorAll("#view table.data").forEach(t => { if (!t.tHead) return; t.classList.add("sortable"); const s = sorts.get(tableKey(t)); if (s) sortTable(t, s.col, s.dir); }); }
+function applySorts() { document.querySelectorAll("#view table.data").forEach(t => { if (!t.tHead || t.classList.contains("nosort")) return; t.classList.add("sortable"); const s = sorts.get(tableKey(t)); if (s) sortTable(t, s.col, s.dir); }); }
 document.addEventListener("click", e => {
-  const th = e.target.closest("table.data thead th"); if (!th) return;
+  const th = e.target.closest("table.data thead th"); if (!th || th.closest("table.nosort")) return;
   const t = th.closest("table"), col = th.cellIndex, k = tableKey(t), cur = sorts.get(k);
   const first = [...t.tBodies[0].rows].map(r => cellVal(r.cells[col])).find(v => v != null);
   const dir = cur?.col === col ? -cur.dir : (typeof first === "number" ? -1 : 1);
   sorts.set(k, { col, dir }); sortTable(t, col, dir);
 });
 function shell() {
-  $(".view-tabs").innerHTML = VIEWS.map(([k, l]) => `<button role="tab" type="button" data-view="${k}">${l}</button>`).join("");
-  $(".view-tabs").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (!b) return; state.view = b.dataset.view; writeHash(); render(); });
+  $(".view-tabs").innerHTML = VIEWS.map(([k, l]) => `<button role="tab" type="button" data-view="${k}">${l}</button>`).join("") + `<select id="more-tab" aria-label="More stats"><option value="">More…</option>${MORE.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>`;
+  const go = v => { state.view = v; if (v === "me") state.me = state.me || remembered(); writeHash(); render(); };
+  $(".view-tabs").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (b) go(b.dataset.view); });
+  $("#more-tab").addEventListener("change", e => { if (e.target.value) go(e.target.value); });
 }
 addEventListener("hashchange", () => { readHash(); if (D) { fillFilters(); render(); } });
 (async function start() {
@@ -735,7 +802,7 @@ addEventListener("hashchange", () => { readHash(); if (D) { fillFilters(); rende
   const cached = cachedData();
   if (cached) { D = expand(cached); fillFilters(); render(); }
   try {
-    D = await loadData(); outings = null; fillFilters(); render();
+    D = await loadData(); outings = null; hcpCache = null; fillFilters(); render();
     const last = D.rounds.reduce((m, r) => r.date > m ? r.date : m, "");
     $("#data-note").textContent = `${D.rounds.length.toLocaleString()} rounds · ${D.holes.length.toLocaleString()} holes · ${D.players.length} golfers · latest round ${last ? fmtDate(last) : "–"}${D.offline ? " · offline copy" : ""}`;
   } catch { if (!D) $("#view").innerHTML = `<p class="notice warn">Couldn't load the golf database. Check your connection and refresh.</p>`; }
