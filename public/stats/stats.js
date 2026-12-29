@@ -393,12 +393,12 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-pw]"
 let map;
 function mapView() {
   setTimeout(drawMap, 0);
-  return card("Courses played", "Every course with coordinates, sized by rounds for these filters. Tap a pin for dates, tees and best scores.", `<div id="map"></div>`);
+  return card("Courses played", "Every course with coordinates, sized by rounds for these filters. Scroll or pinch to zoom, drag to move, tap a pin for dates, tees and best scores.", `<div id="map"></div>`);
 }
 function drawMap() {
   const el = $("#map"); if (!el || !window.L) return;
   if (map) { map.remove(); map = null; }
-  map = L.map(el, { scrollWheelZoom: false });
+  map = L.map(el, { scrollWheelZoom: true, touchZoom: true, doubleClickZoom: true, dragging: true });
   const street = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" });
   const sat = L.layerGroup([
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 19, maxZoom: 19 }),
