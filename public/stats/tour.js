@@ -3,7 +3,7 @@
 // Hole outlines come from OpenStreetMap (saved as holes/<course>.json); imagery from Esri World Imagery.
 import { loadData, cachedData, expand, esc, toPar, fmtDate, resultName, RESULTS } from "./golf-data.js?v=20261215b";
 import { slugOf as slug, esriTile, wantsSummer, choosePhotos, photoDates, summerSet, summerLayers } from "./photos.js?v=20261229e";
-import { driveMark } from "./drive.js?v=20261229m";
+import { driveMark } from "./drive.js?v=20261229n";
 
 const $ = s => document.querySelector(s);
 const LABEL = { eagle: "Eagle+", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple+" };
@@ -297,14 +297,16 @@ function render() {
     return;
   }
   const h = card.find(x => x.hole === state.hole) || {}, s = holeStats(course, state.hole);
-  const birdies = s.hs.filter(x => x.diff < 0).sort((a, b) => b.round.date.localeCompare(a.round.date));
+  // every score on the hole: best result first, then the newest
+  const results = [...s.hs].sort((a, b) => a.diff - b.diff || b.round.date.localeCompare(a.round.date) || a.round.player.localeCompare(b.round.player));
+  const said = x => x.score === 1 ? "Ace" : { eagle: "Eagle", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple" }[resultName(x.diff)];
   $("#t-title").textContent = `Hole ${state.hole} · Par ${h.par}${h.handicap ? ` · Hcp ${h.handicap}` : ""}`;
   $("#t-side").innerHTML = `${gh ? "" : `<p class="notice warn">No map of this hole yet.</p>`}
     <section class="card"><h3>How ${esc(state.player || "the group")} plays it</h3>
       ${s.hs.length ? `<div class="kp3"><div><b>${s.avg.toFixed(2)}</b><span>avg score</span></div><div><b>${s.over >= 0 ? "+" : ""}${s.over.toFixed(2)}</b><span>vs par</span></div><div><b>${s.hs.length}</b><span>times played</span></div></div>
       ${resultBar(s.c, s.hs.length)}
       <div class="kp3">${h.par > 3 ? `<div><b>${pct(s.fir)}</b><span>fairways${s.firN ? ` (${s.firN})` : ""}</span></div>` : ""}<div><b>${pct(s.gir)}</b><span>greens in reg</span></div><div><b>${s.gg}</b><span>super greens</span></div></div>
-      ${birdies.length ? `<h4>Birdies or better (${birdies.length})</h4><ul class="blist">${birdies.slice(0, 8).map(x => `<li><b>${esc(x.round.player)}</b> · ${fmtDate(x.round.date)}</li>`).join("")}</ul>` : `<p class="muted">No birdies here yet.</p>`}` : `<p class="muted">No scores on this hole yet${state.player ? ` for ${esc(state.player)}` : ""}.</p>`}
+      <h4>All results (${results.length})</h4><div class="reslist" tabindex="0" role="region" aria-label="All results"><table class="data"><thead><tr><th>Name</th><th>Result</th><th>Date</th></tr></thead><tbody>${results.map(x => `<tr><td>${esc(x.round.player)}</td><td><span class="res r-${resultName(x.diff)}">${said(x)} · ${x.score}</span></td><td>${fmtDate(x.round.date)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">No scores on this hole yet${state.player ? ` for ${esc(state.player)}` : ""}.</p>`}
     </section>`;
 }
 async function loadGeo(course) {
