@@ -37,6 +37,10 @@ function setupMap() {
   map = L.map("t-map", { minZoom: 0, maxZoom: 22, zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, zoomSnap: 0, fadeAnimation: false, zoomAnimation: false });
   tiles = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 19, maxZoom: 22 }).addTo(map);
   layer = L.layerGroup().addTo(map);
+  map.on("moveend", () => {
+    if (!placing && !trace && !state.hole && base) setZoomed(Math.abs(map.getZoom() - base.zoom) > 0.02 || map.project(map.getCenter()).distanceTo(map.project(base.center)) > 4); // the overview's own zoom and drag
+    recheckBox();
+  });
 }
 let mapAngle = 0; // how far the map is turned; finger moves have to be turned the same way
 function sizeMap(angle) {
@@ -95,6 +99,80 @@ const FEAT = {
   bunker: { color: "#f6e7b8", weight: 1, fillOpacity: 0.22 },
   water: { color: "#5cb8ff", weight: 1, fillOpacity: 0.22 },
 };
+
+// ---------- yardage box on the map ----------
+// It goes wherever no hole, label or button is. If the normal view leaves no room, the map is shifted, then shrunk, just enough.
+let placing = false, avoid = null; // avoid: what the box must stay off, for the map that's showing
+const onScreen = ll => { const p = map.latLngToContainerPoint(ll).subtract(map.getSize().divideBy(2)), a = rad(mapAngle); return [p.x * Math.cos(a) + p.y * Math.sin(a), -p.x * Math.sin(a) + p.y * Math.cos(a)]; }; // from the middle of the view
+// Points every few pixels along the lines, plus the labels as boxes hung on a point.
+function mapThings(lines) {
+  const dots = [];
+  for (const line of lines) { const q = line.map(onScreen);
+    for (let i = 0; i < q.length; i++) { const a = q[i], b = q[i + 1] || a, n = Math.max(1, Math.min(200, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6))); for (let k = 0; k < n; k++) dots.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } }
+  const v = $("#t-view").getBoundingClientRect(), mx = v.left + v.width / 2, my = v.top + v.height / 2;
+  const tags = []; layer.eachLayer(m => { const el = m.getIcon && m.getElement()?.firstElementChild; if (!el) return; const b = el.getBoundingClientRect(), [x, y] = onScreen(m.getLatLng()); tags.push([x, y, b.left - mx - x, b.top - my - y, b.right - mx - x, b.bottom - my - y]); });
+  return { dots, tags };
+}
+function boxSpots(w, h, W, H, stay) {
+  const L0 = 8, R0 = W - w - 8, ys = [H - h - 8, H - h - 20, 8, ...stay.map(b => b[3] + 8)]; for (let y = H - h - 32; y > 8; y -= 16) ys.push(y);
+  const out = []; for (const y of ys) for (const x of [L0, R0]) out.push([x, y]); for (const y of [H - h - 8, 8]) out.push([(W - w) / 2, y]);
+  return out.filter(([x, y]) => y >= 8 && y + h <= H - 6 && x >= 4 && x + w <= W - 4 && !stay.some(b => x < b[2] + 6 && x + w > b[0] - 6 && y < b[3] + 6 && y + h > b[1] - 6));
+}
+// Is a box at (x, y) clear of everything, with the map scaled by k and moved by (dx, dy)?
+function clearAt([x, y], w, h, W, H, t, gap, k = 1, dx = 0, dy = 0) {
+  const l = x - W / 2, u = y - H / 2, g = gap * k;
+  for (const [a, b] of t.dots) { const X = a * k + dx, Y = b * k + dy; if (X > l - g && X < l + w + g && Y > u - g && Y < u + h + g) return false; }
+  for (const [a, b, x0, y0, x1, y1] of t.tags) { const X = a * k + dx, Y = b * k + dy; if (X + x1 > l - 3 && X + x0 < l + w + 3 && Y + y1 > u - 3 && Y + y0 < u + h + 3) return false; }
+  return true;
+}
+function boxParts() {
+  const v = $("#t-view"), box = $("#t-yards"), b = v.getBoundingClientRect(), W = v.clientWidth, H = v.clientHeight;
+  const reset = [W - 62, 0, W, 60]; // where the Reset button shows up
+  const stay = ["#t-photo", ".tour-attr"].map(q => v.querySelector(q)).filter(e => e && e.offsetWidth).map(e => { const c = e.getBoundingClientRect(); return [c.left - b.left, c.top - b.top, c.right - b.left, c.bottom - b.top]; });
+  stay.push(reset);
+  return { box, w: box.offsetWidth, h: box.offsetHeight, W, H, stay };
+}
+const putBox = (box, spot) => { box.style.visibility = spot ? "visible" : "hidden"; if (spot) { box.style.left = `${Math.round(spot[0])}px`; box.style.top = `${Math.round(spot[1])}px`; } };
+function yardBox(rows, lines, extra = []) {
+  let box = $("#t-yards");
+  if (!box) { box = document.createElement("div"); box.id = "t-yards"; $("#t-view").append(box); }
+  avoid = null; box.hidden = !rows.length; if (!rows.length) return;
+  box.innerHTML = `<table>${rows.map(r => `<tr>${r.map((c, i) => i ? `<td>${esc(c)}</td>` : `<th scope="row">${esc(c)}</th>`).join("")}</tr>`).join("")}</table>`;
+  const { w, h, W, H, stay } = boxParts(), spots = boxSpots(w, h, W, H, stay);
+  if (!lines.length) { putBox(box, spots[0]); return; }
+  avoid = lines;
+  // Stay about 18 yards off the line, which clears the green and most of the fairway.
+  const [a, b] = lines[0], [p, q] = [onScreen(a), onScreen(b)], perYd = Math.hypot(p[0] - q[0], p[1] - q[1]) / (meters(a, b) * YD) || 0.5;
+  const gap = Math.max(8, Math.min(24, perYd * 18));
+  const buttons = stay.slice(0, 1).filter(b => b[1] < H / 2); // the photo switch covers the map too
+  const search = (t, least, offButtons = true) => {
+    const xs = [...t.dots.map(d => d[0])], ys = [...t.dots.map(d => d[1])], x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    for (let k = 1; k >= least; k -= 0.03) {
+      // how far the holes can move and still be fully in view
+      const lo = [12 - W / 2 - x0 * k, 14 - H / 2 - y0 * k], hi = [W / 2 - 12 - x1 * k, H / 2 - 14 - y1 * k];
+      const slide = i => lo[i] > hi[i] ? [0] : [Math.max(lo[i], Math.min(hi[i], 0)), lo[i], hi[i], (lo[i] * 3 + hi[i]) / 4, (lo[i] + hi[i] * 3) / 4];
+      const moves = slide(0).flatMap(dx => slide(1).map(dy => [dx, dy])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+      if (k === 1) moves.unshift([0, 0]);
+      for (const [dx, dy] of moves) if (!offButtons || buttons.every(b => clearAt([b[0], b[1]], b[2] - b[0], b[3] - b[1], W, H, t, 5, k, dx, dy))) for (const s of spots) if (clearAt(s, w, h, W, H, t, gap, k, dx, dy)) return { s, k, dx, dy };
+    }
+    return null;
+  };
+  const all = mapThings([...lines, ...extra]);
+  const hit = (extra.length && search(all, 0.88)) || search(mapThings(lines), 0.6) || search(mapThings(lines), 0.4, false);
+  if (!hit) { putBox(box, null); return; }
+  if (hit.k !== 1 || hit.dx || hit.dy) {
+    const mid = map.containerPointToLatLng(map.getSize().divideBy(2).add(turned(-hit.dx / hit.k, -hit.dy / hit.k)));
+    map.setView(mid, map.getZoom() + Math.log2(hit.k), { animate: false });
+  }
+  putBox(box, hit.s);
+}
+// After someone zooms or drags: stay put if that's still clear, else move to an open spot, else step aside.
+function recheckBox() {
+  const box = $("#t-yards"); if (placing || trace || !avoid || !box || box.hidden) return;
+  const { w, h, W, H, stay } = boxParts(), t = mapThings(avoid), now = [parseFloat(box.style.left), parseFloat(box.style.top)], ok = boxSpots(w, h, W, H, stay);
+  const fine = s => clearAt(s, w, h, W, H, t, 10);
+  putBox(box, ok.some(s => Math.abs(s[0] - now[0]) < 1 && Math.abs(s[1] - now[1]) < 1) && fine(now) ? now : ok.find(fine) || null);
+}
 
 function drawHole(h) {
   layer.clearLayers();
@@ -184,10 +262,20 @@ function render() {
   { const strip = $("#t-holes"), on = strip.querySelector('[aria-selected="true"]'); if (on && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = on.offsetLeft - strip.clientWidth / 2 + on.offsetWidth / 2; }
   const gh = geo?.holes.find(h => h.n === state.hole);
   const rank = new Map(difficulty(course));
+  placing = true;
   const before = zoomed ? { center: map.getCenter(), zoom: map.getZoom() } : null;
   if (state.hole && gh) drawHole(gh); else drawOverview(geo, info);
   setMovable(!state.hole); // the overview uses Leaflet's own drag and zoom; single holes use the turned-map version
+  {
+    const far = (a, b) => (b[2] || 0) - (a[2] || 0); // longest tees first
+    const rows = state.hole
+      ? showTees.map(t => { const y = layoutFor(course, t).find(x => x.hole === state.hole)?.yards; return [t, y ? `${y} yds` : "", y]; })
+      : showTees.map(t => { const y = layoutFor(course, t).reduce((s, h) => s + (h.yards || 0), 0), rt = (D.ratings || []).find(r => r.course === course && r.tees === t && r.gender === "M"); return [t, y ? `${y.toLocaleString()} yds` : "", y, rt ? `${rt.rating} / ${rt.slope}` : ""]; });
+    const lines = state.hole && gh ? [gh.line] : (geo?.holes || []).map(h => h.line);
+    yardBox(rows.filter(r => r[2]).sort(far).map(([t, y, , rt]) => rt == null ? [t, y] : [t, y, rt]), lines, state.hole && gh ? gh.f.filter(f => ["fairway", "green", "tee"].includes(f.t)).map(f => f.g) : []);
+  }
   holeDrawn(before);
+  placing = false; if (zoomed) recheckBox();
   $("#t-view").classList.toggle("nomap", !geo);
   const i = nums.indexOf(state.hole);
   $("#t-prev").disabled = state.hole === 0; $("#t-next").disabled = i === nums.length - 1;
@@ -292,9 +380,7 @@ function withTraces(g, course) {
 function setMovable(on) {
   for (const k of ["dragging", "touchZoom", "scrollWheelZoom", "doubleClickZoom"]) on ? map[k].enable() : map[k].disable();
   let z = $("#t-zoom");
-  if (!z) { z = document.createElement("div"); z.id = "t-zoom"; z.innerHTML = `<button type="button" aria-label="Zoom in">+</button><button type="button" aria-label="Zoom out">−</button><button type="button" id="t-reset" hidden>Reset</button>`;
-    const by = d => freeView() ? zoomHole(map.getZoom() + d) : map.setZoom(map.getZoom() + d, { animate: false });
-    z.children[0].onclick = () => by(0.75); z.children[1].onclick = () => by(-0.75); z.children[2].onclick = resetHole; $("#t-view").append(z); }
+  if (!z) { z = document.createElement("div"); z.id = "t-zoom"; z.innerHTML = `<button type="button" id="t-reset" hidden>Reset</button>`; z.firstChild.onclick = resetHole; $("#t-view").append(z); } // shows once the map has been zoomed or moved
 }
 function traceStart() {
   const info = D.courseInfo.get(state.course), prev = geo?.holes.find(h => h.n === state.hole - 1), any = geo?.holes[0];
@@ -307,6 +393,7 @@ function traceStart() {
   renderTrace();
 }
 function renderTrace() {
+  avoid = null; if ($("#t-yards")) $("#t-yards").hidden = true;
   layer.clearLayers();
   for (const h of geo?.holes || []) if (h.n !== state.hole) { L.polyline(h.line, { color: "#ffffff", weight: 2, opacity: 0.5, interactive: false }).addTo(layer); L.marker(h.line[0], { icon: label(String(h.n), "tnum", 0), interactive: false }).addTo(layer); }
   const pts = trace.pts;

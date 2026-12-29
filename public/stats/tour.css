@@ -89,3 +89,11 @@ table.data.mini tr.clickable:hover td { background: var(--brand-soft); }
 #t-photo button:focus-visible { outline: 2px solid #c7e04a; outline-offset: -3px; }
 #t-photo span { padding: 6px 10px; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; }
 @media (max-width: 900px) { #t-photo { flex-direction: column; } #t-photo button { padding: 4px 8px; font-size: 13px; } }
+
+/* yardages on the map */
+#t-yards { position: absolute; z-index: 450; padding: 5px 9px; border-radius: 8px; background: rgba(10, 22, 16, .78); color: #fff; font: 500 14px/1.45 system-ui, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
+#t-yards[hidden] { display: none; }
+#t-yards table { border-collapse: collapse; }
+#t-yards th { padding: 0; text-align: left; font-weight: 700; }
+#t-yards td { padding: 0 0 0 10px; text-align: right; white-space: nowrap; }
+@media (max-width: 900px) { #t-yards { padding: 4px 7px; font-size: 12px; } #t-yards td { padding-left: 7px; } }
