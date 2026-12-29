@@ -393,7 +393,33 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-pw]"
 let map;
 function mapView() {
   setTimeout(drawMap, 0);
-  return card("Courses played", "Every course with coordinates, sized by rounds for these filters. Scroll or pinch to zoom, drag to move, tap a pin for dates, tees and best scores.", `<div id="map"></div>`);
+  return card("Courses played", "Bigger pins mean more rounds. Tap a pin to see who played and how it went. Scroll or pinch to zoom, drag to move.", `<div id="map-key" class="keyrow"></div><div id="map"></div>`);
+}
+const PLACES = { MX: "Mexico", DR: "Dominican Republic", AW: "Aruba", LC: "St. Lucia", "Puntarenas Province": "Costa Rica" };
+const PIN_ME = "#ffe01a", PIN_REST = "#ff3d9a"; // both stand out on water, trees and the street map
+// What a pin says: when we were there, who played and how it went. One visit lists everyone's score; more visits get a summary.
+function pinHTML(course, rs, info, me) {
+  const days = [...new Set(rs.map(r => r.date))].sort(), one = days.length === 1, some = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
+  // Best and average use full 18s. Nine-hole loops (Hollows, Stoney Creek) have none, so those use the nines.
+  const size = rs.some(r => r.full) ? 18 : Math.max(...rs.map(r => r.count)), whole = rs.filter(r => size === 18 ? r.full : r.count === size), low = size === 18 ? "" : ` ${size}`;
+  const mean = list => fmt(avg(list.map(r => r.score))), birdies = hs => { const n = hs.filter(h => h.diff === -1).length; return [n, hs.length ? 100 * n / hs.length : 0]; };
+  const share = v => `${v ? fmt(v) : 0}% of holes`, holes = rs.flatMap(r => r.holes.map(h => ({ ...h, r }))), line = html => `<div>${html}</div>`, out = [];
+  const [y0, y1] = [days[0].slice(0, 4), days.at(-1).slice(0, 4)], place = [info.City, PLACES[info.State] || info.State].filter(Boolean).map(esc).join(", ");
+  const short = rs[0].count !== 18 && rs.every(r => r.count === rs[0].count) ? rs[0].count : 0;
+  out.push(line(one ? `${place ? `${place} · ` : ""}${fmtDate(days[0])}${short ? ` · ${short} holes` : ""}` : place));
+  if (one) out.push(line(rs.toSorted((a, b) => b.count - a.count || a.score - b.score).map(r => `<span class="nb">${esc(r.player)} <b>${r.score}</b>${r.count === 18 || short ? "" : ` (${some(r.count, "hole")})`}</span>`).join(" · ")));
+  else {
+    out.push(line(`${days.length} days (${y0 === y1 ? y0 : `${y0}–${y1}`}) · last on ${fmtDate(days.at(-1))}`));
+    if (whole.length && !state.player) { const best = Math.min(...whole.map(r => r.score)), top = whole.filter(r => r.score === best).sort((a, b) => b.date.localeCompare(a.date)); out.push(line(`<b>Best${low}:</b> ${best}, ${top.slice(0, 3).map(r => `${esc(r.player)} (${fmtDate(r.date)})`).join(" and ")}${top.length > 3 ? ` and ${top.length - 3} more` : ""}`)); }
+    const who = state.player || me, mine = rs.filter(r => r.player === who), full = mine.filter(r => whole.includes(r)), [n, v] = birdies(mine.flatMap(r => r.holes));
+    if (mine.length) out.push(line(`<b>${esc(who)}:</b> ${full.length ? `best${low} ${Math.min(...full.map(r => r.score))}, average ${mean(full)}, ` : ""}${some(mine.length, "round")}, ${n === 1 ? "1 birdie" : `${n} birdies`} (${share(v)})`));
+    if (whole.length && !state.player) out.push(line(`<b>Group average${low}:</b> ${mean(whole)}`));
+  }
+  const names = list => list.map(h => `${esc(h.r.player)} #${h.hole}${one ? "" : ` (${fmtDate(h.r.date)})`}`).join(", "), birds = holes.filter(h => h.diff === -1), eagles = holes.filter(h => h.diff <= -2).sort((a, b) => b.r.date.localeCompare(a.r.date)), [n, v] = birdies(holes);
+  if (eagles.length) out.push(line(`<b>${eagles.length === 1 ? "Eagle" : `Eagles (${eagles.length})`}:</b> ${names(eagles.slice(0, 3))}`));
+  if (one || !state.player) out.push(line(`<b>Birdies:</b> ${n} (${share(v)})${one && n && n <= 4 ? ` · ${names(birds)}` : ""}`));
+  const q = new URLSearchParams(); for (const [k, x] of Object.entries({ ...state, view: "course", course })) if (x && k !== "me" && k !== "span") q.set(k, x);
+  return `<div class="pin"><b class="pin-t">${esc(course)}</b>${out.join("")}<a href="#${esc(q.toString())}">See the course →</a></div>`;
 }
 function drawMap() {
   const el = $("#map"); if (!el || !window.L) return;
@@ -412,16 +438,16 @@ function drawMap() {
   el.addEventListener("contextmenu", e => { e.preventDefault(); const now = Date.now(); if (now - lastRight < 450) { map.zoomOut(); lastRight = 0; } else lastRight = now; });
   const rounds = filteredRounds({ ignoreCourse: true });
   const byCourse = new Map(); for (const r of rounds) { if (!byCourse.has(r.course)) byCourse.set(r.course, []); byCourse.get(r.course).push(r); }
-  const pts = [];
-  for (const [course, rs] of byCourse) {
+  // Yellow where the My stats golfer has played, pink where only the others have. Filtered to one golfer, they're all that golfer's.
+  const me = !state.player && rounds.some(r => r.player === state.me) ? state.me : "", tally = [0, 0], pts = [];
+  for (const [course, rs] of [...byCourse].sort((a, b) => b[1].length - a[1].length)) {
     const info = D.courseInfo.get(course); const lat = Number(info?.Latitude), lon = Number(info?.Longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    if (!lat || !lon) continue;
     pts.push([lat, lon]);
-    const best = rs.filter(r => r.full).sort(byBest)[0];
-    const dates = [...new Set(rs.map(r => r.date))].sort().reverse();
-    L.circleMarker([lat, lon], { radius: Math.min(18, 5 + Math.sqrt(rs.length) * 1.4), color: "#15392a", weight: 1, fillColor: "#2f62c9", fillOpacity: .7 })
-      .bindPopup(`<b>${esc(course)}</b><br>${esc(info.City || "")}${info.State ? `, ${esc(info.State)}` : ""}<br>${rs.length} rounds on ${dates.length} days · tees ${esc([...new Set(rs.map(r => r.tees))].join(", "))}${best ? `<br>Best 18: ${best.score} (${esc(best.player)}, ${best.date})` : ""}<br><span style="font-size:11px">${dates.slice(0, 8).join(", ")}${dates.length > 8 ? "…" : ""}</span>`).addTo(map);
+    const mine = !me || rs.some(r => r.player === me); tally[mine ? 0 : 1]++;
+    L.circleMarker([lat, lon], { radius: Math.min(18, 5 + Math.sqrt(rs.length) * 1.4), color: "#10201a", weight: 2, fillColor: mine ? PIN_ME : PIN_REST, fillOpacity: .92 }).bindPopup(() => pinHTML(course, rs, info, me), { maxWidth: Math.min(300, el.clientWidth - 56) }).addTo(map);
   }
+  $("#map-key").innerHTML = me ? `<span><i style="background:${PIN_ME}"></i>${esc(me)} has played (${tally[0]})</span>${tally[1] ? `<span><i style="background:${PIN_REST}"></i>Only the others have (${tally[1]})</span>` : ""}` : "";
   if (pts.length) map.fitBounds(pts, { padding: [24, 24], maxZoom: 11 }); else map.setView([37.55, -77.45], 9);
 }
 

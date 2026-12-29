@@ -260,3 +260,9 @@ table.data > thead th { z-index: 2; }
   table.data .xp .scorecard th { font-size: 11px; }
   .xp .rstrip { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+/* map pins */
+#map-key { margin: 0 0 8px; font-size: 13.5px; } #map-key:empty { display: none; }
+#map .leaflet-popup-content-wrapper, #map .leaflet-popup-tip { background: var(--card); color: var(--ink); }
+#map .leaflet-popup-content { margin: 14px 18px 14px 16px; } #map .leaflet-popup-close-button { color: var(--ink); width: 32px; height: 32px; font-size: 20px; line-height: 30px; }
+.pin { display: grid; gap: 4px; font: 14px/1.4 system-ui, sans-serif; } .pin-t { font-size: 16px; padding-right: 14px; } .pin .nb { white-space: nowrap; } #map .pin a { color: var(--brand2); font-weight: 700; padding: 6px 0 2px; }
+@media (max-width: 700px) { #map:has(.leaflet-popup) .leaflet-control-container { visibility: hidden; } }
