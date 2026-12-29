@@ -55,9 +55,6 @@ table.data.mini tr.clickable:hover td { background: var(--brand-soft); }
 .tdot .tee { width: 18px; height: 18px; background: #15392a; }
 .tdot .bend { width: 14px; height: 14px; background: #ffcf3a; }
 .tdot .grn { width: 18px; height: 18px; background: #e5484d; }
-#t-zoom { position: absolute; top: 10px; right: 10px; z-index: 500; display: flex; flex-direction: column; gap: 4px; }
-#t-zoom button[hidden] { display: none; }
-#t-zoom button { width: 44px; height: 44px; border-radius: 8px; border: 0; background: rgba(255,255,255,.92); color: #15211a; font: 700 20px/1 system-ui, sans-serif; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 
 /* map takes the whole left side; course/tees/stats pickers and hole buttons sit on the right */
 .tour-main { margin-top: 0; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); }
@@ -77,7 +74,6 @@ table.data.mini tr.clickable:hover td { background: var(--brand-soft); }
 }
 
 /* single holes: zoomed in, one finger moves the map instead of scrolling the page */
-#t-zoom #t-reset { font-size: 12px; }
 .tour-view { cursor: grab; }
 .tour-view.zoomed { touch-action: none; }
 
@@ -97,3 +93,7 @@ table.data.mini tr.clickable:hover td { background: var(--brand-soft); }
 #t-yards th { padding: 0; text-align: left; font-weight: 700; }
 #t-yards td { padding: 0 0 0 10px; text-align: right; white-space: nowrap; }
 @media (max-width: 900px) { #t-yards { padding: 4px 7px; font-size: 12px; } #t-yards td { padding-left: 7px; } }
+/* black tees: black print on a light strip, so it can be read on the dark box */
+#t-yards tr.dark { color: #111; background: #eceee9; }
+#t-yards tr.dark th { padding-left: 5px; border-radius: 4px 0 0 4px; }
+#t-yards tr.dark td:last-child { padding-right: 5px; border-radius: 0 4px 4px 0; }

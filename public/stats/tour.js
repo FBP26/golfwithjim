@@ -3,6 +3,7 @@
 // Hole outlines come from OpenStreetMap (saved as holes/<course>.json); imagery from Esri World Imagery.
 import { loadData, cachedData, expand, esc, toPar, fmtDate, resultName, RESULTS } from "./golf-data.js?v=20261215b";
 import { slugOf as slug, esriTile, wantsSummer, choosePhotos, photoDates, summerSet, summerLayers } from "./photos.js?v=20261229e";
+import { driveMark } from "./drive.js?v=20261229h";
 
 const $ = s => document.querySelector(s);
 const LABEL = { eagle: "Eagle+", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple+" };
@@ -73,14 +74,14 @@ const freeView = () => state.hole && !trace && base; // single holes; the overvi
 function fromMiddle(cx, cy) { const b = $("#t-view").getBoundingClientRect(); return turned(cx - b.left - b.width / 2, cy - b.top - b.height / 2); }
 // Zoom to `zoom`, keeping the spot that was at `from` (from the middle of the map) under `to`.
 function zoomHole(zoom, from = L.point(0, 0), to = from, moving = false) {
-  zoom = Math.max(base.zoom - 2, Math.min(22, zoom));
+  zoom = Math.max(base.zoom - (moving ? 0.6 : 0), Math.min(22, zoom)); // pinching past the normal size springs back
   const spot = map.project(map.getCenter(), map.getZoom()).add(from).multiplyBy(map.options.crs.scale(zoom) / map.options.crs.scale(map.getZoom()));
   const center = map.unproject(spot.subtract(to), zoom);
   map._move(center, zoom, moving ? { pinch: true, round: false } : undefined);
-  if (!moving) map._moveEnd(true);
+  if (!moving) { map._moveEnd(true); if (zoom < base.zoom + 0.15) { resetHole(); return; } }
   setZoomed(Math.abs(zoom - base.zoom) > 0.02 || map.project(center, zoom).distanceTo(map.project(base.center, zoom)) > 4);
 }
-function setZoomed(on) { zoomed = Boolean(on); $("#t-view").classList.toggle("zoomed", zoomed); const b = $("#t-reset"); if (b) b.hidden = !zoomed; }
+function setZoomed(on) { zoomed = Boolean(on); $("#t-view").classList.toggle("zoomed", zoomed); }
 function resetHole() { if (!base) return; map.setView(base.center, base.zoom, { animate: false }); setZoomed(false); }
 // After a hole is drawn: remember its normal view, and keep the zoom if it's the same hole being redrawn.
 function holeDrawn(prev) {
@@ -127,17 +128,17 @@ function clearAt([x, y], w, h, W, H, t, gap, k = 1, dx = 0, dy = 0) {
 }
 function boxParts() {
   const v = $("#t-view"), box = $("#t-yards"), b = v.getBoundingClientRect(), W = v.clientWidth, H = v.clientHeight;
-  const reset = [W - 62, 0, W, 60]; // where the Reset button shows up
   const stay = ["#t-photo", ".tour-attr"].map(q => v.querySelector(q)).filter(e => e && e.offsetWidth).map(e => { const c = e.getBoundingClientRect(); return [c.left - b.left, c.top - b.top, c.right - b.left, c.bottom - b.top]; });
-  stay.push(reset);
   return { box, w: box.offsetWidth, h: box.offsetHeight, W, H, stay };
 }
 const putBox = (box, spot) => { box.style.visibility = spot ? "visible" : "hidden"; if (spot) { box.style.left = `${Math.round(spot[0])}px`; box.style.top = `${Math.round(spot[1])}px`; } };
+const TEE_COLORS = { blue: "#8ec5ff", red: "#ff9d94", green: "#8fe58f", gold: "#ffd75e", burgundy: "#f59ac0", silver: "#c3d0da", white: "#ffffff" };
+const teeStyle = t => { const c = (t.toLowerCase().match(/black|onyx|blue|red|green|gold|burgundy|silver|white/) || [])[0]; return c === "black" || c === "onyx" ? ' class="dark"' : c ? ` style="color:${TEE_COLORS[c]}"` : ""; };
 function yardBox(rows, lines, extra = []) {
   let box = $("#t-yards");
   if (!box) { box = document.createElement("div"); box.id = "t-yards"; $("#t-view").append(box); }
   avoid = null; box.hidden = !rows.length; if (!rows.length) return;
-  box.innerHTML = `<table>${rows.map(r => `<tr>${r.map((c, i) => i ? `<td>${esc(c)}</td>` : `<th scope="row">${esc(c)}</th>`).join("")}</tr>`).join("")}</table>`;
+  box.innerHTML = `<table>${rows.map(r => `<tr${teeStyle(r[0])}>${r.map((c, i) => i ? `<td>${esc(c)}</td>` : `<th scope="row">${esc(c)}</th>`).join("")}</tr>`).join("")}</table>`;
   const { w, h, W, H, stay } = boxParts(), spots = boxSpots(w, h, W, H, stay);
   if (!lines.length) { putBox(box, spots[0]); return; }
   avoid = lines;
@@ -174,7 +175,7 @@ function recheckBox() {
   putBox(box, ok.some(s => Math.abs(s[0] - now[0]) < 1 && Math.abs(s[1] - now[1]) < 1) && fine(now) ? now : ok.find(fine) || null);
 }
 
-function drawHole(h) {
+function drawHole(h, par) {
   layer.clearLayers();
   const line = h.line, tee = line[0], green = line.at(-1);
   const angle = bearing(tee, green);
@@ -191,14 +192,13 @@ function drawHole(h) {
     L.circleMarker(p, { radius: 3, color: "#ffcf3a", weight: 2, fillOpacity: 1, fillColor: "#ffcf3a", interactive: false }).addTo(layer);
     L.marker(p, { icon: label(`${yd}`, "tyd", angle, 22), interactive: false }).addTo(layer);
   }
-  // dogleg: distance from the tee to each bend
-  let run = 0;
-  for (let i = 1; i < line.length - 1; i++) {
-    run += meters(line[i - 1], line[i]);
-    const turn = Math.abs(((bearing(line[i], line[i + 1]) - bearing(line[i - 1], line[i]) + 540) % 360) - 180);
-    if (turn < 12) continue; // nearly straight: not a real dogleg
-    L.marker(line[i], { icon: label(`${Math.round(run * YD)} to the turn`, "tturn", angle, -70), interactive: false }).addTo(layer);
-  }
+  // Off the tee: 230 yards where the hole lets you hit it that far, otherwise how far it is to the bend (see drive.js).
+  const mark = driveMark(line, par), spot = (at, text, shift) => {
+    L.circleMarker(at, { radius: 5, color: "#15392a", weight: 2, fillOpacity: 1, fillColor: "#fff", interactive: false }).addTo(layer);
+    L.marker(at, { icon: label(text, "tturn", angle, shift), interactive: false }).addTo(layer);
+  };
+  for (const t of mark.turns) spot(t.at, `${t.yards} to the turn`, -70);
+  if (mark.drive) spot(mark.drive.at, `${mark.drive.yards} drive`, -54);
   const sideNote = $("#t-view").dataset;
   sideNote.measured = Math.round(total * YD);
 }
@@ -264,7 +264,7 @@ function render() {
   const rank = new Map(difficulty(course));
   placing = true;
   const before = zoomed ? { center: map.getCenter(), zoom: map.getZoom() } : null;
-  if (state.hole && gh) drawHole(gh); else drawOverview(geo, info);
+  if (state.hole && gh) drawHole(gh, card.find(h => h.hole === state.hole)?.par); else drawOverview(geo, info);
   setMovable(!state.hole); // the overview uses Leaflet's own drag and zoom; single holes use the turned-map version
   {
     const far = (a, b) => (b[2] || 0) - (a[2] || 0); // longest tees first
@@ -281,29 +281,26 @@ function render() {
   $("#t-prev").disabled = state.hole === 0; $("#t-next").disabled = i === nums.length - 1;
   writeHash();
   if (!state.hole) {
-    const par = card.reduce((s, h) => s + h.par, 0), yds = card.reduce((s, h) => s + (h.yards || 0), 0);
-    const rts = showTees.map(t => [t, (D.ratings || []).find(r => r.course === course && r.tees === t && r.gender === "M"), layoutFor(course, t).reduce((s, h) => s + (h.yards || 0), 0)]);
+    const par = card.reduce((s, h) => s + h.par, 0);
     const played = D.rounds.filter(r => r.course === course);
     const days = new Set(played.map(r => r.date)), last = played.reduce((m, r) => r.date > m ? r.date : m, "");
     const hard = [...rank].slice(0, 3).map(([n]) => n), easy = [...rank].slice(-3).reverse().map(([n]) => n);
     $("#t-title").textContent = `${course} · overview`;
     $("#t-side").innerHTML = `<section class="card"><h2>${esc(course)}</h2>
-      <p class="big">Par ${par}${!all && yds ? ` · ${yds.toLocaleString()} yds` : ""}${!all && rts[0][1] ? ` · ${rts[0][1].rating} / ${rts[0][1].slope}` : ""}</p>
-      ${all ? `<p class="muted">${rts.map(([t, r, y]) => `<b>${esc(t)}</b> ${y ? y.toLocaleString() + " yds" : ""}${r ? ` · ${r.rating} / ${r.slope}` : ""}`).join("<br>")}</p>` : ""}
+      <p class="big">Par ${par}</p>
       <p class="muted">${all ? "All tees" : esc(state.tees) + " tees"} · ${days.size} days played${last ? ` · last ${fmtDate(last)}` : ""}</p>
-      ${geo ? `<p>Tap a hole number to walk the course. Each hole is turned so you're looking from the tee toward the green, with yellow dots at 100, 150, 200 and 250 yards to the green.</p>` : `<p class="notice warn">No hole outlines for this course yet, so there's no walkthrough map. The hole stats below still work.</p>`}
+      ${geo ? `<p>Tap a hole number to walk the course. Each hole is turned so you're looking from the tee toward the green, with yellow dots every 50 yards from 100 to 300 to the green. The white dot is a 230-yard drive, or the turn if you have to stop short of it.</p>` : `<p class="notice warn">No hole outlines for this course yet, so there's no walkthrough map. The hole stats below still work.</p>`}
       ${Object.keys(myTraces(course)).length ? `<p class="notice owner-only">You've drawn ${Object.keys(myTraces(course)).length} hole(s) here, saved on this device. <button type="button" class="btn primary" data-act="tsend">Send to Claude</button> copies them so I can add them for everyone.</p>` : ""}
       ${rank.size ? `<p><b>Hardest for ${esc(state.player || "the group")}:</b> ${hard.map(n => `<a href="#" data-go="${n}">#${n}</a>`).join(", ")}<br><b>Easiest:</b> ${easy.map(n => `<a href="#" data-go="${n}">#${n}</a>`).join(", ")}</p>` : ""}
       <table class="data mini"><thead><tr><th>Hole</th><th class="n">Par</th>${showTees.map(t => `<th class="n">${all ? esc(t) : "Yds"}</th>`).join("")}<th class="n">Hcp</th><th class="n">Avg</th><th class="n">Rank</th></tr></thead><tbody>${card.map(h => { const s = holeStats(course, h.hole); return `<tr class="clickable" data-go="${h.hole}"><td>${h.hole}</td><td class="n">${h.par}</td>${showTees.map(t => `<td class="n">${layoutFor(course, t).find(x => x.hole === h.hole)?.yards ?? ""}</td>`).join("")}<td class="n">${h.handicap ?? ""}</td><td class="n">${s.avg == null ? "–" : s.avg.toFixed(2)}</td><td class="n">${rank.get(h.hole) ?? ""}</td></tr>`; }).join("")}</tbody></table></section>`;
     return;
   }
   const h = card.find(x => x.hole === state.hole) || {}, s = holeStats(course, state.hole);
-  const allTees = teesAll.map(t => [t, layoutFor(course, t).find(x => x.hole === state.hole)?.yards]).filter(([, y]) => y);
   const birdies = s.hs.filter(x => x.diff < 0).sort((a, b) => b.round.date.localeCompare(a.round.date));
   const measured = Number($("#t-view").dataset.measured) || null;
   $("#t-title").textContent = `Hole ${state.hole} · Par ${h.par}${all ? "" : h.yards ? ` · ${h.yards} yds` : ""}`;
   $("#t-side").innerHTML = `<section class="card">
-      <div class="holehead"><span class="hnum">${state.hole}</span><div><b>Par ${h.par}</b>${h.handicap ? ` · Hcp ${h.handicap}` : ""}${rank.get(state.hole) ? ` · <span title="By how far over par ${esc(state.player || "the group")} plays it">${ordinal(rank.get(state.hole))} hardest here</span>` : ""}<div class="muted">${allTees.map(([t, y]) => `<span class="${t === state.tees ? "on" : ""}">${esc(t)} ${y}</span>`).join(" · ")}</div></div></div>
+      <div class="holehead"><span class="hnum">${state.hole}</span><div><b>Par ${h.par}</b>${h.handicap ? ` · Hcp ${h.handicap}` : ""}${rank.get(state.hole) ? ` · <span title="By how far over par ${esc(state.player || "the group")} plays it">${ordinal(rank.get(state.hole))} hardest here</span>` : ""}</div></div>
       ${!gh ? `<p class="notice warn">No map of this hole yet.<span class="owner-only"> Know where it goes? <button type="button" class="btn primary" data-act="tdraw">Draw this hole</button></span></p>` : gh.mine ? `<p class="muted small owner-only">You drew this hole (saved on this device). <button type="button" class="btn" data-act="tdraw">Redraw</button> <button type="button" class="btn" data-act="tdel">Delete</button></p>` : `<p class="muted small owner-only">${measured && h.yards && Math.abs(measured - h.yards) / h.yards > 0.15 ? `The line on the map measures about ${measured} yds; the card says ${h.yards} from the ${esc(state.tees || baseTee(course))} tees. ` : ""}Tee or green in the wrong spot? <button type="button" class="btn" data-act="tdraw">Adjust the line</button></p>`}
     </section>
     <section class="card"><h3>How ${esc(state.player || "the group")} plays it</h3>
@@ -379,8 +376,6 @@ function withTraces(g, course) {
 // The map is larger than its window (so it can turn), so the zoom buttons sit on the window instead.
 function setMovable(on) {
   for (const k of ["dragging", "touchZoom", "scrollWheelZoom", "doubleClickZoom"]) on ? map[k].enable() : map[k].disable();
-  let z = $("#t-zoom");
-  if (!z) { z = document.createElement("div"); z.id = "t-zoom"; z.innerHTML = `<button type="button" id="t-reset" hidden>Reset</button>`; z.firstChild.onclick = resetHole; $("#t-view").append(z); } // shows once the map has been zoomed or moved
 }
 function traceStart() {
   const info = D.courseInfo.get(state.course), prev = geo?.holes.find(h => h.n === state.hole - 1), any = geo?.holes[0];
@@ -425,7 +420,7 @@ function go(step) {
 $("#t-course").addEventListener("change", e => { state.hole = 0; pickCourse(e.target.value); });
 $("#t-tees").addEventListener("change", e => { state.tees = e.target.value; render(); });
 $("#t-player").addEventListener("change", e => { state.player = e.target.value; render(); });
-$("#t-holes").addEventListener("click", e => { const b = e.target.closest("[data-h]"); if (b) { state.hole = Number(b.dataset.h); render(); } });
+$("#t-holes").addEventListener("click", e => { const b = e.target.closest("[data-h]"); if (b) { state.hole = Number(b.dataset.h); setZoomed(false); render(); } }); // tapping the hole you're on goes back to its normal view
 $("#t-side").addEventListener("click", async e => {
   const a = e.target.closest("[data-act]")?.dataset.act;
   if (a === "tdraw") { traceStart(); return; }
@@ -448,7 +443,7 @@ document.addEventListener("keydown", e => { if (e.target.closest("input, select,
   const gap = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   const begin = t => { if (t.length > 1) { g.many = true; g.gap = gap(t); g.at = mid(t); } else { g.gap = 0; g.at = [t[0].clientX, t[0].clientY]; } };
   view.addEventListener("touchstart", e => {
-    if (!freeView() || e.target.closest("#t-zoom, #t-photo")) return;
+    if (!freeView() || e.target.closest("#t-photo")) return;
     if (!g) g = { x: e.touches[0].clientX, y: e.touches[0].clientY, many: false, wasZoomed: zoomed };
     begin(e.touches);
   }, { passive: true });
@@ -481,9 +476,9 @@ document.addEventListener("keydown", e => { if (e.target.closest("input, select,
   view.addEventListener("gesturestart", e => { if (freeView()) e.preventDefault(); }); // iPhone: pinch the map, not the page
   // Mouse: wheel or double-click to zoom, drag to move.
   view.addEventListener("wheel", e => { if (!freeView()) return; e.preventDefault(); const p = fromMiddle(e.clientX, e.clientY); zoomHole(map.getZoom() - Math.sign(e.deltaY) * Math.min(0.5, Math.abs(e.deltaY) / 200), p); }, { passive: false });
-  view.addEventListener("dblclick", e => { if (!freeView() || e.target.closest("#t-zoom, #t-photo")) return; zoomHole(map.getZoom() + 1, fromMiddle(e.clientX, e.clientY)); });
+  view.addEventListener("dblclick", e => { if (!freeView() || e.target.closest("#t-photo")) return; zoomHole(map.getZoom() + 1, fromMiddle(e.clientX, e.clientY)); });
   let drag = null;
-  view.addEventListener("mousedown", e => { if (!freeView() || e.button || e.target.closest("#t-zoom, #t-photo")) return; e.preventDefault(); drag = [e.clientX, e.clientY]; });
+  view.addEventListener("mousedown", e => { if (!freeView() || e.button || e.target.closest("#t-photo")) return; e.preventDefault(); drag = [e.clientX, e.clientY]; });
   addEventListener("mousemove", e => { if (!drag || !freeView()) return; zoomHole(map.getZoom(), fromMiddle(...drag), fromMiddle(e.clientX, e.clientY), true); drag = [e.clientX, e.clientY]; });
   addEventListener("mouseup", () => { if (drag && freeView()) zoomHole(map.getZoom()); drag = null; });
 }
