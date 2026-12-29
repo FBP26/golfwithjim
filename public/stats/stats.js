@@ -1,4 +1,5 @@
 import { loadData, cachedData, expand, resultName, RESULTS, toPar, esc, fmtDate } from "./golf-data.js?v=20261215b";
+import { esriTile, wantsSummer, summerSet } from "./photos.js?v=20261229e";
 
 const $ = s => document.querySelector(s);
 const COLORS = { eagle: "var(--eagle)", birdie: "var(--birdie)", par: "#7f9c8a", bogey: "#e9b679", double: "var(--double)", triple: "var(--triple)" };
@@ -583,7 +584,7 @@ const geoP = new Map();
 const holeGeo = course => { if (!geoP.has(course)) geoP.set(course, holeIndex().then(ix => ix.has(course) ? fetch(`holes/${course.replace(/[^a-z0-9]+/gi, "_")}.json`, { cache: "no-cache" }).then(r => r.json()) : null).catch(() => null)); return geoP.get(course); };
 const tourLink = (course, n) => `tour.html#${new URLSearchParams({ c: course, h: n })}`;
 const holePh = (course, n, cls = "") => `<div class="hphoto ${cls}" data-c="${esc(course)}" data-h="${n}"></div>`;
-function photoHTML(line, w, h, maxZ = 17, marks = false) {
+function photoHTML(line, w, h, maxZ = 17, marks = false, summer = null) {
   const R = Math.PI / 180, merc = (p, z) => { const s = 256 * 2 ** z; return [(p[1] + 180) / 360 * s, (1 - Math.log(Math.tan(p[0] * R) + 1 / Math.cos(p[0] * R)) / Math.PI) / 2 * s]; };
   const tee = line[0], green = line.at(-1), lat = (tee[0] + green[0]) / 2;
   let len = 0; for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i]; len += Math.hypot((b[1] - a[1]) * 111320 * Math.cos(a[0] * R), (b[0] - a[0]) * 110540); }
@@ -594,8 +595,10 @@ function photoHTML(line, w, h, maxZ = 17, marks = false) {
   const px = line.map(p => merc(p, z)), cx = (Math.min(...px.map(p => p[0])) + Math.max(...px.map(p => p[0]))) / 2, cy = (Math.min(...px.map(p => p[1])) + Math.max(...px.map(p => p[1]))) / 2;
   const r = Math.hypot(w, h) / 2 / s + 8;
   let tiles = "";
-  for (let tx = Math.floor((cx - r) / 256); tx <= Math.floor((cx + r) / 256); tx++) for (let ty = Math.floor((cy - r) / 256); ty <= Math.floor((cy + r) / 256); ty++)
-    tiles += `<img loading="lazy" alt="" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}" style="left:${tx * 256 - cx}px;top:${ty * 256 - cy}px">`;
+  const lay = (level, url) => { const t = 256 * 2 ** (z - level);
+    for (let tx = Math.floor((cx - r) / t); tx <= Math.floor((cx + r) / t); tx++) for (let ty = Math.floor((cy - r) / t); ty <= Math.floor((cy + r) / t); ty++) {
+      const src = url(level, tx, ty); if (src) tiles += `<img loading="lazy" alt="" src="${src}" style="left:${tx * t - cx}px;top:${ty * t - cy}px;width:${t}px;height:${t}px">`; } };
+  if (summer) { const top = Math.max(16, Math.min(18, marks ? z : z - 1)); lay(top - 1, summer.url); lay(top, summer.url); } else lay(z, esriTile);
   const pts = px.map(p => `${(p[0] - cx).toFixed(1)},${(p[1] - cy).toFixed(1)}`).join(" "), [gx, gy] = [px.at(-1)[0] - cx, px.at(-1)[1] - cy], [tx0, ty0] = [px[0][0] - cx, px[0][1] - cy];
   // yard markers back from the green, as on the Hole preview page (large pictures only)
   let yds = "";
@@ -614,12 +617,12 @@ function photoHTML(line, w, h, maxZ = 17, marks = false) {
 async function fillPhotos(root = document) {
   for (const el of root.querySelectorAll(".hphoto:not([data-done])")) {
     el.dataset.done = "1";
-    holeGeo(el.dataset.c).then(g => {
+    Promise.all([holeGeo(el.dataset.c), wantsSummer() ? summerSet(el.dataset.c) : null]).then(([g, summer]) => {
       const n = Number(el.dataset.h), gh = g?.holes?.find(x => x.n === n) || (n > 9 ? g?.holes?.find(x => x.n === n - 9) : null);
       if (!gh?.line?.length) { el.classList.add("hp-none"); return; }
       const w = el.clientWidth || 120, h = el.clientHeight || 180;
       const big = el.classList.contains("big");
-      el.innerHTML = photoHTML(gh.line, w, h, big ? 18 : 17, big);
+      el.innerHTML = photoHTML(gh.line, w, h, big ? 18 : 17, big, summer);
     });
   }
 }

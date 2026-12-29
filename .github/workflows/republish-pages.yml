@@ -24,6 +24,17 @@ jobs:
         with:
           node-version: 24
       - run: npm run build
+      - name: Add the summer hole photos
+        # Saved on their own branch so they stay out of the main history. If this fails, the site still publishes and shows the live photos.
+        run: |
+          for try in 1 2 3; do
+            rm -rf /tmp/hole-photos
+            if git clone -q --depth 1 --branch hole-photos "https://github.com/${{ github.repository }}" /tmp/hole-photos; then
+              mv /tmp/hole-photos/photos dist/stats/photos && exit 0
+            fi
+            sleep 10
+          done
+          echo "::warning::Summer hole photos were not added this time."
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

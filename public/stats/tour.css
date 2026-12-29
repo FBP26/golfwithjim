@@ -80,3 +80,12 @@ table.data.mini tr.clickable:hover td { background: var(--brand-soft); }
 #t-zoom #t-reset { font-size: 12px; }
 .tour-view { cursor: grab; }
 .tour-view.zoomed { touch-action: none; }
+
+/* summer / winter photo */
+#t-photo { position: absolute; top: 10px; left: 10px; z-index: 500; display: flex; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+#t-photo button { min-height: 44px; padding: 4px 12px; border: 0; background: rgba(255,255,255,.92); color: #15211a; font: 700 14px/1.2 system-ui, sans-serif; cursor: pointer; }
+#t-photo button small { display: block; font-size: 12px; font-weight: 500; }
+#t-photo button[aria-pressed="true"] { background: #1f6b45; color: #fff; }
+#t-photo button:focus-visible { outline: 2px solid #c7e04a; outline-offset: -3px; }
+#t-photo span { padding: 6px 10px; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; }
+@media (max-width: 900px) { #t-photo { flex-direction: column; } #t-photo button { padding: 4px 8px; font-size: 13px; } }

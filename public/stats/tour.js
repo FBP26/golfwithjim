@@ -2,9 +2,9 @@
 // with distances to the green and how the group has played each hole.
 // Hole outlines come from OpenStreetMap (saved as holes/<course>.json); imagery from Esri World Imagery.
 import { loadData, cachedData, expand, esc, toPar, fmtDate, resultName, RESULTS } from "./golf-data.js?v=20261215b";
+import { slugOf as slug, esriTile, wantsSummer, choosePhotos, photoDates, summerSet, summerLayers } from "./photos.js?v=20261229e";
 
 const $ = s => document.querySelector(s);
-const slug = c => c.replace(/[^a-z0-9]+/gi, "_");
 const LABEL = { eagle: "Eagle+", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple+" };
 let D = null, index = new Set(), geo = null;
 const state = { course: "", hole: 0, tees: "", player: "" };
@@ -249,7 +249,23 @@ async function setNativeZoom(course, g) {
   const z = nativeCache.get(course);
   if (tiles.options.maxNativeZoom !== z) { tiles.options.maxNativeZoom = z; tiles.redraw(); }
 }
-async function pickCourse(course) { state.course = course; trace = null; geo = await courseGeo(course); await setNativeZoom(course, geo); render(); }
+async function pickCourse(course) { state.course = course; trace = null; geo = await courseGeo(course); await showPhotos(course); render(); }
+// Summer or the live (mostly winter) photo, with a button to switch where a course has both.
+let summer = null, far = null;
+async function showPhotos(course) {
+  const d = await photoDates(course), set = wantsSummer() && d.summer ? await summerSet(course) : null;
+  if (!set) await setNativeZoom(course, geo);
+  if (state.course !== course) return;
+  if (summer) { summer.remove(); summer = null; }
+  if (set) { tiles.remove(); far ||= L.tileLayer(tiles._url, { maxZoom: 14 }); far.addTo(map); summer = L.layerGroup(summerLayers(L, set)).addTo(map); }
+  else { far?.remove(); tiles.addTo(map); }
+  $(".tour-attr").textContent = `${set ? "USDA" : "© Esri"} · © OpenStreetMap`;
+  let el = $("#t-photo");
+  if (!el) { el = document.createElement("div"); el.id = "t-photo"; el.setAttribute("role", "group"); el.setAttribute("aria-label", "Photo"); $("#t-view").append(el);
+    el.addEventListener("click", async e => { const b = e.target.closest("button"); if (!b || b.getAttribute("aria-pressed") === "true") return; choosePhotos(b.dataset.s === "1"); await showPhotos(state.course); }); }
+  const one = (x, s) => `<button type="button" data-s="${s}" aria-pressed="${Boolean(set) === Boolean(s)}">${x.season}<small>${x.when}</small></button>`;
+  el.innerHTML = d.summer && d.other ? one(d.summer, 1) + one(d.other, 0) : d.other ? `<span>Photo: ${d.other.when}</span>` : "";
+}
 
 // ---------- drawing a hole yourself (for holes nobody has mapped yet) ----------
 // Drawings are kept on this device; "Send to Claude" copies them so they can be added for everyone.
@@ -344,7 +360,7 @@ document.addEventListener("keydown", e => { if (e.target.closest("input, select,
   const gap = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   const begin = t => { if (t.length > 1) { g.many = true; g.gap = gap(t); g.at = mid(t); } else { g.gap = 0; g.at = [t[0].clientX, t[0].clientY]; } };
   view.addEventListener("touchstart", e => {
-    if (!freeView() || e.target.closest("#t-zoom")) return;
+    if (!freeView() || e.target.closest("#t-zoom, #t-photo")) return;
     if (!g) g = { x: e.touches[0].clientX, y: e.touches[0].clientY, many: false, wasZoomed: zoomed };
     begin(e.touches);
   }, { passive: true });
@@ -377,9 +393,9 @@ document.addEventListener("keydown", e => { if (e.target.closest("input, select,
   view.addEventListener("gesturestart", e => { if (freeView()) e.preventDefault(); }); // iPhone: pinch the map, not the page
   // Mouse: wheel or double-click to zoom, drag to move.
   view.addEventListener("wheel", e => { if (!freeView()) return; e.preventDefault(); const p = fromMiddle(e.clientX, e.clientY); zoomHole(map.getZoom() - Math.sign(e.deltaY) * Math.min(0.5, Math.abs(e.deltaY) / 200), p); }, { passive: false });
-  view.addEventListener("dblclick", e => { if (!freeView() || e.target.closest("#t-zoom")) return; zoomHole(map.getZoom() + 1, fromMiddle(e.clientX, e.clientY)); });
+  view.addEventListener("dblclick", e => { if (!freeView() || e.target.closest("#t-zoom, #t-photo")) return; zoomHole(map.getZoom() + 1, fromMiddle(e.clientX, e.clientY)); });
   let drag = null;
-  view.addEventListener("mousedown", e => { if (!freeView() || e.button || e.target.closest("#t-zoom")) return; e.preventDefault(); drag = [e.clientX, e.clientY]; });
+  view.addEventListener("mousedown", e => { if (!freeView() || e.button || e.target.closest("#t-zoom, #t-photo")) return; e.preventDefault(); drag = [e.clientX, e.clientY]; });
   addEventListener("mousemove", e => { if (!drag || !freeView()) return; zoomHole(map.getZoom(), fromMiddle(...drag), fromMiddle(e.clientX, e.clientY), true); drag = [e.clientX, e.clientY]; });
   addEventListener("mouseup", () => { if (drag && freeView()) zoomHole(map.getZoom()); drag = null; });
 }

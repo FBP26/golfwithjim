@@ -173,3 +173,8 @@ node src/index.js --mode=alert --send
 ```
 
 The two modes keep separate state. A practical schedule is one morning digest after local courses usually release inventory and a provider-compliant alert cadence during the day. Email uses `EMAIL_RELAY_URL`, `EMAIL_RELAY_SECRET`, and optional `ALERT_TO`.
+## Hole photos
+
+Hole preview and the hole pictures on the stats pages show a summer photo by default, with a button on the map to switch to Esri's live World Imagery. `public/stats/photos.json` lists both photo dates per course (`[summer or null, Esri]`); a course only has a summer photo when the USDA NAIP survey is newer than Esri's.
+
+The summer tiles (AVIF, 512 px, levels 15-18) live on the `hole-photos` branch under `photos/<course>/` and are copied into `dist/stats/photos` by both Pages workflows. If that copy fails the site still publishes and falls back to the Esri photos. `photos/<course>/t.json` lists which tiles exist. The script that builds them is `scripts/hole-photos.py` (needs rasterio and Pillow); rerun it when a newer survey is out, or for a newly mapped course.
