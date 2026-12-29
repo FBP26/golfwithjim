@@ -116,3 +116,14 @@ test("routes requests through the proxy with the alias and target when configure
   assert.match(requestedUrl.searchParams.get("target"), /^https:\/\/phx-api-be-east-1b\.kenna\.io\/v2\/tee-times\?date=2026-09-19/);
   assert.equal(requestedHeaders.Authorization, "Bearer test-token");
 });
+
+test("a booking page shared by two courses only returns the course asked for", async () => {
+  const day = (facility, price) => ({ teetimes: [{ teetime: "2027-01-02T15:00:00.000Z", maxPlayers: 4, rates: [rate({ _id: facility, golfFacilityId: facility, greenFeeCart: price })] }] });
+  const asked = [];
+  const result = await collectTeeItUpDay({
+    url: "https://acumen-public.book.teeitup.com/?course=16391", date: "2027-01-02", course: "Birkdale Golf Club", distanceMiles: 17,
+    fetchImpl: async url => { asked.push(new URL(url).searchParams.get("facilityIds")); return { ok: true, status: 200, json: async () => [day(14126, 7940), day(16391, 7440)] }; },
+  });
+  assert.deepEqual(asked, ["16391"]);
+  assert.deepEqual(result.map(item => item.allInPrice), [76.89]);
+});

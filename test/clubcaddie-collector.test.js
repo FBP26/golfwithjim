@@ -49,7 +49,7 @@ test("collects a day by first resolving the course id from the booking widget pa
 
   assert.match(calls[0].url, /\/webapi\/view\/dgfdabab\/slots\?/);
   assert.equal(calls[1].method, "POST");
-  assert.match(calls[1].url, /\/webapi\/TeeTimes$/);
+  assert.equal(calls[1].url, "https://apimanager-cc12.clubcaddie.com/webapi/TeeTimes");
   assert.equal(result.length, 1);
   assert.equal(result[0].course, "Independence Championship Course");
 });

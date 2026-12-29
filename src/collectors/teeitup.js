@@ -15,7 +15,10 @@ function localDateTime(iso) {
 }
 
 export function extractTeeItUpInventory(payload, defaults = {}) {
-  const teetimes = payload?.[0]?.teetimes || [];
+  // One booking page can cover several courses (Lake Chesdin and Birkdale); keep only the one asked for.
+  const teetimes = (payload?.length > 1 && defaults.facilityId
+    ? payload.find(item => item.teetimes?.some(teetime => teetime.rates?.some(rate => String(rate.golfFacilityId ?? rate.golfnow?.GolfFacilityId) === String(defaults.facilityId))))
+    : payload?.[0])?.teetimes || [];
   const stableCourse = String(defaults.course).toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return teetimes.flatMap(teetime => {
     const eighteenHoleRates = (teetime.rates || []).filter(rate => rate.holes === 18 && isPublicRate(rate.name));
@@ -50,9 +53,10 @@ export function extractTeeItUpInventory(payload, defaults = {}) {
   });
 }
 
-function requestTarget(date, alias) {
+function requestTarget(date, alias, facilityId) {
   const target = new URL(endpoint);
   target.searchParams.set("date", date);
+  if (facilityId) target.searchParams.set("facilityIds", facilityId);
   target.searchParams.set("returnPromotedRates", "true");
   const proxyUrl = process.env.TEEITUP_PROXY_URL;
   if (!proxyUrl) return { url: target, headers: { Accept: "application/json", "x-be-alias": alias } };
@@ -77,14 +81,25 @@ async function fetchWithRetry(fetchImpl, requestUrl, options, attempts = 3) {
   throw new Error("Unreachable");
 }
 
+// Every course shares one TeeItUp server, so keep to a few requests at a time however many courses there are.
+const LANES = 6, PAUSE = 150;
+const lanes = Array.from({ length: LANES }, () => Promise.resolve());
+let nextLane = 0;
+function inLane(work) {
+  const lane = nextLane; nextLane = (nextLane + 1) % LANES;
+  const result = lanes[lane].then(work);
+  lanes[lane] = result.catch(() => {}).then(() => new Promise(resolve => setTimeout(resolve, PAUSE)));
+  return result;
+}
+
 export async function collectTeeItUpDay({ url, date, course, distanceMiles, fetchImpl = fetch }) {
-  const alias = new URL(url).hostname.split(".")[0];
-  const { url: requestUrl, headers } = requestTarget(date, alias);
+  const alias = new URL(url).hostname.split(".")[0], facilityId = new URL(url).searchParams.get("course");
+  const { url: requestUrl, headers } = requestTarget(date, alias, facilityId);
   // The shared TeeItUp API rate-limits bursts from a single IP (e.g. CI runners collecting many courses at once).
-  const response = await fetchWithRetry(fetchImpl, requestUrl, { headers, signal: AbortSignal.timeout(20_000) });
+  const response = await inLane(() => fetchWithRetry(fetchImpl, requestUrl, { headers, signal: AbortSignal.timeout(20_000) }));
   if (!response.ok) throw new Error(`TeeItUp returned HTTP ${response.status} for ${alias}.`);
   return extractTeeItUpInventory(await response.json(), {
-    course, date, distanceMiles,
+    course, date, distanceMiles, facilityId,
     url: `${url}${url.includes("?") ? "&" : "?"}date=${date}`,
   });
 }

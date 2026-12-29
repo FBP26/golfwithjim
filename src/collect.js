@@ -182,7 +182,9 @@ export function trackPriceDrops(baseTeeTimes, collectedTeeTimes, checkedAt) {
 }
 
 export function mergeCollectedInventory(baseFeed, collected, { partial = false } = {}) {
-  const baseTeeTimes = Array.isArray(baseFeed) ? baseFeed : baseFeed.teeTimes || [];
+  // Days that have passed are dropped, otherwise a course that stops updating leaves its old times in the feed for good.
+  const today = new Date(collected.checkedAt || Date.now()).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const baseTeeTimes = (Array.isArray(baseFeed) ? baseFeed : baseFeed.teeTimes || []).filter(teeTime => !(teeTime.date < today));
   const replacedCourses = new Set(collected.sources);
   const checkedCourses = new Set((collected.sourceChecks || []).map(check => check.course));
   const previousChecks = new Map((baseFeed.sourceChecks || []).map(check => [check.course, check]));

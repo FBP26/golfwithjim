@@ -129,6 +129,16 @@
       "url": "https://www.golfnow.com/tee-times/facility/17421-meadowbrook-country-club/search"
     },
     {
+      "source": "GolfNow/TeeItUp",
+      "course": "Birkdale Golf Club",
+      "distanceMiles": 16.6,
+      "url": "https://acumen-public.book.teeitup.com/?course=16391",
+      "latitude": 37.387214,
+      "longitude": -77.668353,
+      "collector": "teeitup",
+      "collectionDays": 21
+    },
+    {
       "source": "GolfNow Marketplace",
       "course": "Birkdale Golf Club",
       "distanceMiles": 16.6,
@@ -158,6 +168,15 @@
       "latitude": 37.354318,
       "longitude": -76.773635,
       "url": "https://www.golfnow.com/tee-times/facility/7186-colonial-heritage-golf-club/search"
+    },
+    {
+      "source": "Club Caddie",
+      "course": "Kiskiack Golf Club",
+      "distanceMiles": 38.9,
+      "collector": "clubcaddie",
+      "url": "https://apimanager-cc28.clubcaddie.com/webapi/view/gifdabab",
+      "latitude": 37.388094,
+      "longitude": -76.754307
     },
     {
       "source": "GolfNow Marketplace",
@@ -203,6 +222,16 @@
       "url": "https://www.golfnow.com/tee-times/facility/20416-fords-colony-country-club-marsh-hawk/search"
     },
     {
+      "source": "GolfNow/TeeItUp",
+      "course": "Hobbs Hole Golf Course",
+      "distanceMiles": 40.3,
+      "url": "https://hobbs-hole-golf-course.book.teeitup.com/?course=2425",
+      "latitude": 37.8996732,
+      "longitude": -76.8560352,
+      "collector": "teeitup",
+      "mainList": true
+    },
+    {
       "source": "GolfNow Marketplace",
       "course": "Hobbs Hole Golf Course",
       "collector": "golfnow",
@@ -234,6 +263,15 @@
       "longitude": -76.6972495
     },
     {
+      "source": "GolfNow/TeeItUp",
+      "course": "Lee's Hill Golf Club",
+      "distanceMiles": 46.2,
+      "url": "https://lees-hill-golf-club.book.teeitup.com/?course=3627",
+      "latitude": 38.2086,
+      "longitude": -77.4584,
+      "collector": "teeitup"
+    },
+    {
       "source": "GolfNow Marketplace",
       "course": "Lee's Hill Golf Club",
       "distanceMiles": 46.2,
@@ -244,6 +282,15 @@
       "url": "https://www.golfnow.com/tee-times/facility/3627-lees-hill-golf-club/search"
     },
     {
+      "source": "GolfNow/TeeItUp",
+      "course": "Lake Monticello Golf Course",
+      "distanceMiles": 54.7,
+      "url": "https://lake-monticello-golf-course.book.teeitup.com/?course=852",
+      "latitude": 37.900676,
+      "longitude": -78.325816,
+      "collector": "teeitup"
+    },
+    {
       "source": "GolfNow Marketplace",
       "course": "Lake Monticello Golf Course",
       "distanceMiles": 54.7,
@@ -252,6 +299,15 @@
       "latitude": 37.900676,
       "longitude": -78.325816,
       "url": "https://www.golfnow.com/tee-times/facility/852-lake-monticello-golf-course/search"
+    },
+    {
+      "source": "GolfNow/TeeItUp",
+      "course": "Meadows Farms Golf Course",
+      "distanceMiles": 57.6,
+      "url": "https://meadows-farms-golf-course.book.teeitup.com/?course=854",
+      "latitude": 38.333379,
+      "longitude": -77.76253,
+      "collector": "teeitup"
     },
     {
       "source": "GolfNow Marketplace",
@@ -364,7 +420,7 @@
       "source": "GolfNow/TeeItUp",
       "course": "Lake Chesdin Golf Club",
       "distanceMiles": 21.6,
-      "url": "https://acumen-public.book.teeitup.com/",
+      "url": "https://acumen-public.book.teeitup.com/?course=14126",
       "latitude": 37.2777181,
       "longitude": -77.6457925,
       "collector": "teeitup"
@@ -483,6 +539,17 @@
       "longitude": -77.6850446
     },
     {
+      "source": "GolfNow/TeeItUp",
+      "course": "South Riding Golf Club",
+      "distanceMiles": 94.5,
+      "url": "https://south-riding-golf-club.book.teeitup.com/?course=2476",
+      "latitude": 38.905952,
+      "longitude": -77.50849,
+      "collector": "teeitup",
+      "access": "Semi-Private",
+      "holes": 18
+    },
+    {
       "source": "GolfNow Marketplace",
       "course": "South Riding Golf Club",
       "distanceMiles": 94.5,
@@ -505,6 +572,17 @@
       "url": "https://www.golfnow.com/tee-times/facility/19866-the-shoe-course-at-golden-horseshoe-resort/search",
       "access": "Public booking",
       "showInventory": false
+    },
+    {
+      "source": "GolfNow/TeeItUp",
+      "course": "Piankatank River Golf Club",
+      "distanceMiles": 52.7,
+      "url": "https://piankatank-river-golf-club.book.teeitup.com/?course=3557",
+      "latitude": 37.559776,
+      "longitude": -76.47499,
+      "collector": "teeitup",
+      "access": "Semi-Private",
+      "holes": 18
     },
     {
       "source": "GolfNow Marketplace",
@@ -533,6 +611,16 @@
       "showInventory": false
     },
     {
+      "source": "GolfNow/TeeItUp",
+      "course": "Somerset Farms Golf Course",
+      "distanceMiles": 60.7,
+      "url": "https://somerset-farms-golf-course.book.teeitup.com/?course=10275",
+      "latitude": 38.382056987251,
+      "longitude": -77.755504553594,
+      "collector": "teeitup",
+      "access": "Public booking"
+    },
+    {
       "source": "GolfNow Marketplace",
       "course": "Somerset Farms Golf Course",
       "distanceMiles": 60.7,
@@ -542,6 +630,17 @@
       "url": "https://www.golfnow.com/tee-times/facility/10275-somerset-farms-golf-course-formerly-rapidan-golf-course/search",
       "access": "Public booking",
       "collector": "golfnow"
+    },
+    {
+      "source": "GolfNow/TeeItUp",
+      "course": "Cypress Creek Golfers Club",
+      "distanceMiles": 59.4,
+      "url": "https://cypress-creek-golfers-club.book.teeitup.com/?course=7420",
+      "latitude": 36.982296,
+      "longitude": -76.61591,
+      "collector": "teeitup",
+      "access": "Semi-Private",
+      "holes": 18
     },
     {
       "source": "GolfNow Marketplace",
@@ -618,6 +717,17 @@
       "collector": "golfnow"
     },
     {
+      "source": "GolfNow/TeeItUp",
+      "course": "Forest Greens Golf Club",
+      "distanceMiles": 69.6,
+      "url": "https://forest-greens-golf-club.book.teeitup.com/?course=2816",
+      "latitude": 38.54583,
+      "longitude": -77.35201,
+      "collector": "teeitup",
+      "access": "Public",
+      "holes": 18
+    },
+    {
       "source": "GolfNow Marketplace",
       "course": "Forest Greens Golf Club",
       "distanceMiles": 69.6,
@@ -629,6 +739,17 @@
       "holes": 18,
       "evidenceUrl": "https://vsga.org/courselisting/11812?hsLang=en",
       "collector": "golfnow"
+    },
+    {
+      "source": "GolfNow/TeeItUp",
+      "course": "Sleepy Hole Golf Course",
+      "distanceMiles": 69.8,
+      "url": "https://sleepy-hole-golf-course.book.teeitup.com/?course=4842",
+      "latitude": 36.843876,
+      "longitude": -76.519585,
+      "collector": "teeitup",
+      "access": "Public",
+      "holes": 18
     },
     {
       "source": "GolfNow Marketplace",
@@ -657,6 +778,17 @@
       "collector": "golfnow"
     },
     {
+      "source": "GolfNow/TeeItUp",
+      "course": "Suffolk Golf Course",
+      "distanceMiles": 72.4,
+      "url": "https://suffolk-golf-course.book.teeitup.com/?course=5868",
+      "latitude": 36.733135,
+      "longitude": -76.59983,
+      "collector": "teeitup",
+      "access": "Public",
+      "holes": 18
+    },
+    {
       "source": "GolfNow Marketplace",
       "course": "Suffolk Golf Course",
       "distanceMiles": 72.4,
@@ -668,6 +800,17 @@
       "holes": 18,
       "evidenceUrl": "https://vsga.org/courselisting/11983?hsLang=en",
       "collector": "golfnow"
+    },
+    {
+      "source": "GolfNow/TeeItUp",
+      "course": "Montclair Golf Club",
+      "distanceMiles": 73.8,
+      "url": "https://montclair-golf-club.book.teeitup.com/?course=9922",
+      "latitude": 38.60501,
+      "longitude": -77.3346,
+      "collector": "teeitup",
+      "access": "Semi-Private",
+      "holes": 18
     },
     {
       "source": "GolfNow Marketplace",
@@ -696,6 +839,17 @@
       "showInventory": false
     },
     {
+      "source": "GolfNow/TeeItUp",
+      "course": "Ocean View Golf Course",
+      "distanceMiles": 77.1,
+      "url": "https://ocean-view-golf-course.book.teeitup.com/?course=3247",
+      "latitude": 36.945896,
+      "longitude": -76.25009,
+      "collector": "teeitup",
+      "access": "Public",
+      "holes": 18
+    },
+    {
       "source": "GolfNow Marketplace",
       "course": "Ocean View Golf Course",
       "distanceMiles": 77.1,
@@ -718,6 +872,16 @@
       "url": "https://www.golfnow.com/tee-times/facility/8396-lake-ridge-golf-course/search",
       "access": "Public booking",
       "showInventory": false
+    },
+    {
+      "source": "GolfNow/TeeItUp",
+      "course": "Pohick Bay Regional Parks Golf Course",
+      "distanceMiles": 79.9,
+      "url": "https://pohick-bay-regional-parks-golf-course.book.teeitup.com/?course=1172",
+      "latitude": 38.68154,
+      "longitude": -77.19713,
+      "collector": "teeitup",
+      "access": "Public booking"
     },
     {
       "source": "GolfNow Marketplace",
@@ -757,6 +921,17 @@
       "showInventory": false
     },
     {
+      "source": "GolfNow/TeeItUp",
+      "course": "Bristow Manor Golf Club",
+      "distanceMiles": 80.7,
+      "url": "https://bristow-manor-golf-club.book.teeitup.com/?course=75",
+      "latitude": 38.70564,
+      "longitude": -77.53084,
+      "collector": "teeitup",
+      "access": "Semi-Private",
+      "holes": 18
+    },
+    {
       "source": "GolfNow Marketplace",
       "course": "Bristow Manor Golf Club",
       "distanceMiles": 80.7,
@@ -768,6 +943,17 @@
       "holes": 18,
       "evidenceUrl": "https://vsga.org/courselisting/11751?hsLang=en",
       "collector": "golfnow"
+    },
+    {
+      "source": "GolfNow/TeeItUp",
+      "course": "Laurel Hill Golf Club",
+      "distanceMiles": 82,
+      "url": "https://laurel-hill-golf-club.book.teeitup.com/?course=4595",
+      "latitude": 38.71788,
+      "longitude": -77.24594,
+      "collector": "teeitup",
+      "access": "Public",
+      "holes": 18
     },
     {
       "source": "GolfNow Marketplace",
@@ -792,6 +978,17 @@
       "url": "https://www.golfnow.com/tee-times/facility/7867-valley-pine-country-club/search",
       "access": "Public booking",
       "collector": "golfnow"
+    },
+    {
+      "source": "GolfNow/TeeItUp",
+      "course": "Cypress Point Country Club",
+      "distanceMiles": 83.7,
+      "url": "https://cypress-point-country-club.book.teeitup.com/?course=10304",
+      "latitude": 36.879913,
+      "longitude": -76.163,
+      "collector": "teeitup",
+      "access": "Semi-Private",
+      "holes": 18
     },
     {
       "source": "GolfNow Marketplace",
@@ -844,6 +1041,17 @@
       "showInventory": false
     },
     {
+      "source": "GolfNow/TeeItUp",
+      "course": "Chesapeake Golf Club",
+      "distanceMiles": 85.3,
+      "url": "https://chesapeake-golf-club.book.teeitup.com/?course=10303",
+      "latitude": 36.713497,
+      "longitude": -76.28752,
+      "collector": "teeitup",
+      "access": "Semi-Private",
+      "holes": 18
+    },
+    {
       "source": "GolfNow Marketplace",
       "course": "Chesapeake Golf Club",
       "distanceMiles": 85.3,
@@ -857,6 +1065,17 @@
       "collector": "golfnow"
     },
     {
+      "source": "GolfNow/TeeItUp",
+      "course": "Stonewall Golf Club",
+      "distanceMiles": 86.4,
+      "url": "https://stonewall-golf-club.book.teeitup.com/?course=8642",
+      "latitude": 38.77855,
+      "longitude": -77.648254,
+      "collector": "teeitup",
+      "access": "Semi-Private",
+      "holes": 18
+    },
+    {
       "source": "GolfNow Marketplace",
       "course": "Stonewall Golf Club",
       "distanceMiles": 86.4,
@@ -868,6 +1087,17 @@
       "holes": 18,
       "evidenceUrl": "https://vsga.org/courselisting/11981?hsLang=en",
       "collector": "golfnow"
+    },
+    {
+      "source": "GolfNow/TeeItUp",
+      "course": "Kempsville Greens Golf Course",
+      "distanceMiles": 86.6,
+      "url": "https://kempsville-greens-golf-course.book.teeitup.com/?course=10136",
+      "latitude": 36.820827,
+      "longitude": -76.14972,
+      "collector": "teeitup",
+      "access": "Public",
+      "holes": 18
     },
     {
       "source": "GolfNow Marketplace",
@@ -907,6 +1137,17 @@
       "holes": 9,
       "evidenceUrl": "https://vsga.org/courselisting/11841?hsLang=en",
       "showInventory": false
+    },
+    {
+      "source": "GolfNow/TeeItUp",
+      "course": "Stumpy Lake Golf Course",
+      "distanceMiles": 88.5,
+      "url": "https://stumpy-lake-golf-course.book.teeitup.com/?course=10305",
+      "latitude": 36.766525,
+      "longitude": -76.15657,
+      "collector": "teeitup",
+      "access": "Public",
+      "holes": 18
     },
     {
       "source": "GolfNow Marketplace",
@@ -994,6 +1235,16 @@
       "showInventory": false
     },
     {
+      "source": "GolfNow/TeeItUp",
+      "course": "Battlefield Golf Club at Centerville",
+      "distanceMiles": 90.5,
+      "url": "https://battlefield-golf-club-at-centerville.book.teeitup.com/?course=5886",
+      "latitude": 36.69429,
+      "longitude": -76.18338,
+      "collector": "teeitup",
+      "access": "Public booking"
+    },
+    {
       "source": "GolfNow Marketplace",
       "course": "Battlefield Golf Club at Centerville",
       "distanceMiles": 90.5,
@@ -1025,6 +1276,17 @@
       "url": "https://www.golfnow.com/tee-times/facility/7789-mountain-greens-golf-course-at-massanutten-resort/search",
       "access": "Public booking",
       "collector": "golfnow"
+    },
+    {
+      "source": "GolfNow/TeeItUp",
+      "course": "Penderbrook Golf Club",
+      "distanceMiles": 92.2,
+      "url": "https://penderbrook-golf-club.book.teeitup.com/?course=4634",
+      "latitude": 38.873543,
+      "longitude": -77.358444,
+      "collector": "teeitup",
+      "access": "Public",
+      "holes": 18
     },
     {
       "source": "GolfNow Marketplace",
@@ -1079,6 +1341,17 @@
       "collector": "golfnow"
     },
     {
+      "source": "GolfNow/TeeItUp",
+      "course": "Pleasant Valley Golf Club",
+      "distanceMiles": 93.3,
+      "url": "https://pleasant-valley-golf-club.book.teeitup.com/?course=4020",
+      "latitude": 38.890472,
+      "longitude": -77.48114,
+      "collector": "teeitup",
+      "access": "Semi-Private",
+      "holes": 18
+    },
+    {
       "source": "GolfNow Marketplace",
       "course": "Pleasant Valley Golf Club",
       "distanceMiles": 93.3,
@@ -1090,6 +1363,17 @@
       "holes": 18,
       "evidenceUrl": "https://vsga.org/courselisting/11932?hsLang=en",
       "collector": "golfnow"
+    },
+    {
+      "source": "GolfNow/TeeItUp",
+      "course": "Hell's Point Golf Club",
+      "distanceMiles": 94.5,
+      "url": "https://hells-point-golf-club.book.teeitup.com/?course=4929",
+      "latitude": 36.7383,
+      "longitude": -76.048,
+      "collector": "teeitup",
+      "access": "Semi-Private",
+      "holes": 18
     },
     {
       "source": "GolfNow Marketplace",
@@ -1136,6 +1420,17 @@
       "url": "https://www.golfnow.com/tee-times/facility/17645-east-potomac-golf-links-white-course/search",
       "access": "Public booking",
       "showInventory": false
+    },
+    {
+      "source": "GolfNow/TeeItUp",
+      "course": "Red Wing Lake Golf Course",
+      "distanceMiles": 94.9,
+      "url": "https://red-wing-lake-golf-course.book.teeitup.com/?course=10137",
+      "latitude": 36.801014,
+      "longitude": -75.98373,
+      "collector": "teeitup",
+      "access": "Public",
+      "holes": 18
     },
     {
       "source": "GolfNow Marketplace",
@@ -1208,6 +1503,17 @@
       "url": "https://www.golfnow.com/tee-times/facility/3618-lake-presidential-golf-club/search",
       "access": "Public booking",
       "collector": "golfnow"
+    },
+    {
+      "source": "GolfNow/TeeItUp",
+      "course": "Herndon Centennial Golf Course",
+      "distanceMiles": 99.2,
+      "url": "https://herndon-centennial-golf-course.book.teeitup.com/?course=1200",
+      "latitude": 38.975048,
+      "longitude": -77.39425,
+      "collector": "teeitup",
+      "access": "Public",
+      "holes": 18
     },
     {
       "source": "GolfNow Marketplace",

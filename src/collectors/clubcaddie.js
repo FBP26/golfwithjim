@@ -1,8 +1,6 @@
 import { adaptClubCaddieTeeTime } from "../adapters/clubcaddie.js";
 import { isPublicRate } from "../analyze.js";
 
-const endpoint = "https://apimanager-cc12.clubcaddie.com/webapi/TeeTimes";
-
 function toSlashDate(date) {
   const [year, month, day] = date.split("-");
   return `${month}/${day}/${year}`;
@@ -16,8 +14,8 @@ function to12Hour(startTime) {
 }
 
 // The booking widget only renders course details once a (any) "Interaction" token is present in the URL.
-async function fetchCourseId(apikey, slashDate, fetchImpl) {
-  const url = new URL(`https://apimanager-cc12.clubcaddie.com/webapi/view/${apikey}/slots`);
+async function fetchCourseId(origin, apikey, slashDate, fetchImpl) {
+  const url = new URL(`${origin}/webapi/view/${apikey}/slots`);
   url.searchParams.set("date", slashDate);
   url.searchParams.set("player", "1");
   url.searchParams.set("ratetype", "any");
@@ -46,14 +44,15 @@ export function extractClubCaddieInventory(slots, defaults = {}) {
 }
 
 export async function collectClubCaddieDay({ url, date, course, distanceMiles, fetchImpl = fetch }) {
-  const apikey = new URL(url).pathname.split("/").filter(Boolean).at(-1);
+  const { origin, pathname } = new URL(url); // each club sits on its own Club Caddie server (cc12, cc28...)
+  const apikey = pathname.split("/").filter(Boolean).at(-1);
   const slashDate = toSlashDate(date);
-  const courseId = await fetchCourseId(apikey, slashDate, fetchImpl);
+  const courseId = await fetchCourseId(origin, apikey, slashDate, fetchImpl);
   const body = new URLSearchParams({
     date: slashDate, player: "1", holes: "18", fromtime: "4", totime: "23",
     minprice: "0", maxprice: "9999", ratetype: "any", HoleGroup: "front", CourseId: courseId, apikey,
   });
-  const response = await fetchImpl(endpoint, {
+  const response = await fetchImpl(`${origin}/webapi/TeeTimes`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", Accept: "*/*", "X-Requested-With": "XMLHttpRequest" },
     body: body.toString(),
