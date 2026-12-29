@@ -9,9 +9,17 @@ export function isPublicRate(rateName) {
     && (!/\b(member|members|guest of|member guest)\b/i.test(name) || PUBLIC_MEMBER_FOR_DAY_PATTERN.test(name));
 }
 
+// Making a formatter is slow and these run once per tee time, so each one is made once and reused.
+const formatters = new Map();
+function formatter(timeZone, options) {
+  const key = `${timeZone}|${Object.keys(options)}`;
+  if (!formatters.has(key)) formatters.set(key, new Intl.DateTimeFormat("en-US", { timeZone, ...options }));
+  return formatters.get(key);
+}
+
 export function todayIso(timeZone = "America/New_York") {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })
+    formatter(timeZone, { year: "numeric", month: "2-digit", day: "2-digit" })
       .formatToParts(new Date())
       .map(part => [part.type, part.value]),
   );
@@ -20,7 +28,7 @@ export function todayIso(timeZone = "America/New_York") {
 
 export function nowMinutes(timeZone = "America/New_York") {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    formatter(timeZone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
       .formatToParts(new Date())
       .map(part => [part.type, part.value]),
   );

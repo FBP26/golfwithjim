@@ -1,6 +1,6 @@
 import { filterTeeTimes, summarizeResults, groupTeeTimes, priceOptionLabels, shortCourseName, isMainCourse, haversineMiles, RICHMOND_CENTER, isInventoryUsable, isSelectableCourse, coursesInGroup } from "./src/dashboard.js?v=20260928-prices";
 import { applyPriceSnapshot } from "./src/price-history.js?v=20260928";
-import { isUpcoming } from "./src/analyze.js?v=20261117";
+import { isUpcoming } from "./src/analyze.js?v=20261229a";
 
 const isGitHubPages = location.hostname.endsWith(".github.io");
 const staticFeedUrl = "./api/tee-times.json";
@@ -31,8 +31,9 @@ const elements = Object.fromEntries([
 const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;",
 })[character]);
-const money = value => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
-const exactMoney = value => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: value % 1 ? 2 : 0 }).format(value);
+const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }), dollarsAndCents = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 });
+const money = value => dollars.format(value);
+const exactMoney = value => (value % 1 ? dollarsAndCents : dollars).format(value);
 const dateLabel = date => new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));
 const shortDate = date => new Intl.DateTimeFormat("en-US", { weekday: "short", month: "numeric", day: "numeric", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));
 const timeValue = time => {
@@ -267,7 +268,18 @@ function staleCoursesHtml() {
   return `<div class="stale-courses" role="status">${lines}<small>Their old tee times and prices are left out so nothing out of date shows up.</small></div>`;
 }
 
+// A course's tee times are only built when its row is opened: there can be thousands, and most are never looked at.
+const rowTimes = new Map();
+let holdResults = false;
+function fillRow(row) {
+  const holder = row.querySelector(":scope > .course-times[data-row]"), build = holder && rowTimes.get(holder.dataset.row);
+  if (build) { holder.innerHTML = build(); holder.removeAttribute("data-row"); }
+}
+elements.results.addEventListener("toggle", event => { if (event.target.open && event.target.matches(".course-row")) fillRow(event.target); }, true);
+
 function renderResults() {
+  if (holdResults) return;
+  rowTimes.clear();
   let filtered = notificationId ? state.teeTimes : filterTeeTimes(state.teeTimes, state);
   if (!notificationId && state.course) filtered = filtered.filter(teeTime => teeTime.course.toLowerCase().includes(state.course));
   if (!notificationId && state.exactPrice != null) filtered = filtered.filter(teeTime => Math.abs(teeTime.allInPrice - state.exactPrice) < 0.001);
@@ -291,14 +303,16 @@ function renderResults() {
       const highestPrice = Math.max(...courseTimes.map(teeTime => teeTime.allInPrice));
       const starts = groupTeeTimes(ordered);
       const timeRange = chronological.length === 1 ? chronological[0].time : `${chronological[0].time} - ${chronological.at(-1).time}`;
-      const tiles = starts.map(start => `<div class="tee-time">${start.offers.map(teeTime => {
+      const tiles = () => starts.map(start => `<div class="tee-time">${start.offers.map(teeTime => {
         const details = `${sourceDisplayLabel(teeTime.source)} · ${rateDisplayLabel(teeTime.rateName)}${teeTime.hotDeal ? " · Hot Deal" : ""}`;
         const badge = offerBadge(teeTime);
         return `<a class="tee-offer${teeTime.hotDeal ? " hot" : ""}" href="${escapeHtml(dateUrl(teeTime.url, date))}" target="_blank" rel="noopener" title="${escapeHtml(details)}" aria-label="${escapeHtml(`${teeTime.time}, ${exactMoney(teeTime.allInPrice)}, ${teeTime.availablePlayers} spots. ${details}`)}"><strong>${escapeHtml(teeTime.time)}</strong><span class="tee-offer-price"><b>${golfPassPriceMarkup(teeTime)}</b>${teeTime.previousPrice > teeTime.allInPrice ? `<s class="tee-offer-was" title="Price dropped">was ${exactMoney(teeTime.previousPrice)}</s>` : ""}</span><span class="tee-offer-spots">${teeTime.availablePlayers} spots</span>${badge ? `<span class="tee-offer-badge">${badge}</span>` : ""}</a>`;
       }).join("")}</div>`).join("");
       const inventorySummary = `${escapeHtml(starts.length === 1 ? starts[0].time : timeRange)} · ${starts.length} tee time${starts.length === 1 ? "" : "s"}`;
       const priceRange = lowestPrice === highestPrice ? money(lowestPrice) : `${money(lowestPrice)}–${money(highestPrice)}`;
-      return `<details class="course-row"${notificationId ? " open" : ""}><summary><span class="course-name">${escapeHtml(shortCourseName(course))}</span><span class="course-distance">${first.distanceMiles} mi</span><strong class="course-price">${priceRange}</strong><small class="course-window">${inventorySummary}</small></summary><div class="course-times"><a class="booking-link" href="${escapeHtml(dateUrl(bestBookingTeeTime(courseTimes).url, date))}" target="_blank" rel="noopener">${escapeHtml(course)}</a>${verificationStatus(courseTimes) ? `<p class="map-popup-meta">${escapeHtml(verificationStatus(courseTimes))}</p>` : ""}<div class="tee-list">${tiles}</div>${notificationId ? "" : `<a class="course-alert-link owner-only" href="alerts.html?add=${encodeURIComponent(course)}">🔔 Alert me about deals at ${escapeHtml(shortCourseName(course))}</a>`}</div></details>`;
+      const key = `${date}|${dateIndex}|${rowTimes.size}`, body = () => `<a class="booking-link" href="${escapeHtml(dateUrl(bestBookingTeeTime(courseTimes).url, date))}" target="_blank" rel="noopener">${escapeHtml(course)}</a>${verificationStatus(courseTimes) ? `<p class="map-popup-meta">${escapeHtml(verificationStatus(courseTimes))}</p>` : ""}<div class="tee-list">${tiles()}</div>${notificationId ? "" : `<a class="course-alert-link owner-only" href="alerts.html?add=${encodeURIComponent(course)}">🔔 Alert me about deals at ${escapeHtml(shortCourseName(course))}</a>`}`;
+      rowTimes.set(key, body);
+      return `<details class="course-row"${notificationId ? " open" : ""}><summary><span class="course-name">${escapeHtml(shortCourseName(course))}</span><span class="course-distance">${first.distanceMiles} mi</span><strong class="course-price">${priceRange}</strong><small class="course-window">${inventorySummary}</small></summary><div class="course-times"${notificationId ? "" : ` data-row="${key}"`}>${notificationId ? body() : ""}</div></details>`;
     }).join("");
     const count = groupTeeTimes(dateTimes).length;
     return `<details class="date-group"${notificationId || dateIndex === 0 ? " open" : ""}><summary class="date-heading"><span><strong>${escapeHtml(dateLabel(date))}</strong></span><span class="date-counts"><small>${byCourse.size} course${byCourse.size === 1 ? "" : "s"}</small><em>${count} tee time${count === 1 ? "" : "s"}</em></span></summary><div class="date-courses">${courseRows}</div></details>`;
@@ -601,10 +615,12 @@ async function loadInventory({ liveRefresh = false } = {}) {
     state.courses = payload.courses;
     state.sourceChecks = payload.sourceChecks;
     state.staleCourses = payload.staleCourses || [];
+    holdResults = true; // draw the list once, at the end
     renderPriceOptions();
     resetFilters();
     renderDates();
     renderDirectory();
+    holdResults = false;
     selectDate(state.date);
     const checked = new Date(payload.checkedAt).toLocaleString([], { weekday: "short", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
     elements["feed-status"].textContent = notificationId ? `Notification snapshot · Feed checked ${checked}` : `Last updated ${checked}`;
@@ -614,6 +630,7 @@ async function loadInventory({ liveRefresh = false } = {}) {
     elements["feed-status"].textContent = "Inventory unavailable";
     if (notificationId) document.getElementById("notification-summary").textContent = "Saved matches unavailable. Open All tee times for current availability.";
   } finally {
+    holdResults = false;
     elements.refresh.classList.remove("refreshing");
     elements.refresh.disabled = Boolean(notificationId);
     elements["refresh-label"].textContent = "Refresh tee times";
