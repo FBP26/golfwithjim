@@ -7,7 +7,7 @@ import { driveMark } from "./drive.js?v=20261229q";
 import { publishedLines, withLines, withPublished, isPublished, publishLine } from "./hole-lines.js?v=20261229p";
 
 const $ = s => document.querySelector(s);
-const LABEL = { eagle: "Eagle", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple+" };
+const LABEL = { eagle: "Eagle", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple" };
 let D = null, index = new Set(), geo = null;
 const state = { course: "", hole: 0, tees: "", player: "" };
 const cache = new Map();
@@ -304,7 +304,7 @@ function render() {
   const said = x => x.score === 1 ? "Ace" : { eagle: "Eagle", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple" }[resultName(x.diff)];
   $("#t-title").textContent = `Hole\u00a0${state.hole} · Par\u00a0${h.par}${h.handicap ? ` · Hcp\u00a0${h.handicap}` : ""}`;
   $("#t-side").innerHTML = `${gh ? "" : `<p class="notice warn">No map of this hole yet.</p>`}
-    <section class="card"><h3>How ${esc(state.player || "the group")} plays it</h3>
+    <section class="card">${state.player ? `<h3>How ${esc(state.player)} plays it</h3>` : ""}
       ${s.hs.length ? `<div class="kp3"><div><b>${s.avg.toFixed(2)}</b><span>avg score</span></div><div><b>${s.over >= 0 ? "+" : ""}${s.over.toFixed(2)}</b><span>vs par</span></div><div><b>${s.hs.length}</b><span>times played</span></div></div>
       ${resultBar(s.c, s.hs.length)}
       <div class="kp3">${h.par > 3 ? `<div><b>${pct(s.fir)}</b><span>fairways${s.firN ? ` (${s.firN})` : ""}</span></div>` : ""}<div><b>${pct(s.gir)}</b><span>greens in reg</span></div><div><b>${s.gg}</b><span>super greens</span></div></div>
