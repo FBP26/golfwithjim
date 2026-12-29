@@ -56,8 +56,8 @@ table.data.mini tr.clickable:hover td { background: var(--brand-soft); }
 .tdot .bend { width: 14px; height: 14px; background: #ffcf3a; }
 .tdot .grn { width: 18px; height: 18px; background: #e5484d; }
 #t-zoom { position: absolute; top: 10px; right: 10px; z-index: 500; display: flex; flex-direction: column; gap: 4px; }
-#t-zoom[hidden] { display: none; }
-#t-zoom button { width: 34px; height: 34px; border-radius: 8px; border: 0; background: rgba(255,255,255,.92); color: #15211a; font: 700 20px/1 system-ui, sans-serif; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+#t-zoom button[hidden] { display: none; }
+#t-zoom button { width: 44px; height: 44px; border-radius: 8px; border: 0; background: rgba(255,255,255,.92); color: #15211a; font: 700 20px/1 system-ui, sans-serif; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 
 /* map takes the whole left side; course/tees/stats pickers and hole buttons sit on the right */
 .tour-main { margin-top: 0; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); }
@@ -75,3 +75,8 @@ table.data.mini tr.clickable:hover td { background: var(--brand-soft); }
   .tour-right .tour-bar { order: -1; }
   .tour-map-wrap { order: 0; } .tour-side { order: 1; }
 }
+
+/* single holes: zoomed in, one finger moves the map instead of scrolling the page */
+#t-zoom #t-reset { font-size: 12px; }
+.tour-view { cursor: grab; }
+.tour-view.zoomed { touch-action: none; }

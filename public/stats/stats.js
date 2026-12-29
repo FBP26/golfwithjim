@@ -473,16 +473,18 @@ function handicapsView() {
     const combined = [];
     for (let i = 0; i + 1 < nines.length; i += 2) {
       const [a, b] = [nines[i], nines[i + 1]], ra = rate(a), rb = rate(b);
-      combined.push({ date: b.date, nine: true, diff: (113 / Math.round((ra.slope + rb.slope) / 2)) * (adjusted(a) + adjusted(b) - ra.rating - rb.rating) });
+      combined.push({ date: b.date, order: b.roundNumber + 0.5, parts: [a, b], score: a.score + b.score, adj: adjusted(a) + adjusted(b), par: a.par + b.par, rating: ra.rating + rb.rating, slope: Math.round((ra.slope + rb.slope) / 2) });
     }
-    const scored = [...full.map(r => ({ date: r.date, r })), ...combined].sort((a, b) => b.date.localeCompare(a.date));
+    // Every score with a published rating, newest first. Differential = strokes over par + what the rating did + what the slope did.
+    const scored = [...full.filter(rate).map(r => { const rt = rate(r); return { date: r.date, order: r.roundNumber, parts: [r], score: r.score, adj: adjusted(r), par: r.par, rating: rt.rating, slope: rt.slope }; }), ...combined]
+      .map(x => ({ ...x, diff: (113 / x.slope) * (x.adj - x.rating) })).sort((a, b) => b.date.localeCompare(a.date) || b.order - a.order);
     if (scored.length < 3) return null;
-    const diffOf = x => { if (x.nine) return x.diff; const rt = rate(x.r); return rt ? (113 / rt.slope) * (adjusted(x.r) - rt.rating) : null; };
     // WHS: best N of the most recent 20 rated scores (fewer scores, fewer counted).
     const indexOf = list => {
-      const d = list.slice(0, 20).map(diffOf).filter(v => v != null), n = d.length;
+      const last = list.slice(0, 20), n = last.length;
       const use = n >= 20 ? 8 : n >= 19 ? 7 : n >= 17 ? 6 : n >= 15 ? 5 : n >= 12 ? 4 : n >= 9 ? 3 : n >= 7 ? 2 : n >= 3 ? 1 : 0;
-      return { of: n, use, index: use ? avg(d.sort((x, y) => x - y).slice(0, use)) : null };
+      const best = last.toSorted((x, y) => x.diff - y.diff).slice(0, use);
+      return { of: n, use, best: new Set(best), index: use ? avg(best.map(x => x.diff)) : null };
     };
     const now = indexOf(scored);
     const ago = new Date(Date.now() - 91 * 86400000).toISOString().slice(0, 10);
@@ -491,16 +493,50 @@ function handicapsView() {
     const nineCount = D.rounds.filter(r => r.player === p && r.count === 9).length;
     const dates = [...new Set(scored.map(x => x.date))].sort();
     const history = dates.map(d => ({ date: d, index: indexOf(scored.filter(x => x.date <= d)).index })).filter(h => h.index != null);
-    return { p, history, ...now, trend: now.index != null && then != null && scored[0].date > ago ? now.index - then : null, bench, n: full.length, nineCount, last: scored[0].date };
+    // The latest 20 one by one: did it count, the index after it, and any counting score it pushed out of the last 20.
+    const log = scored.slice(0, 20).map((x, i) => {
+      const after = indexOf(scored.slice(i)), prior = indexOf(scored.slice(i + 1)), gone = scored[i + 20];
+      const one = v => v == null ? null : Math.round(v * 10) / 10;
+      return { ...x, counts: now.best.has(x), after: one(after.index), change: prior.index == null ? null : one(one(after.index) - one(prior.index)), gone: gone && prior.best.has(gone) ? gone : null };
+    });
+    return { p, history, log, ...now, trend: now.index != null && then != null && scored[0].date > ago ? now.index - then : null, bench, n: full.length, nineCount, last: scored[0].date };
   }).filter(Boolean).sort((a, b) => (a.index ?? 99) - (b.index ?? 99) || (a.bench ?? 99) - (b.bench ?? 99));
   const cutoff = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
   const active = rows.filter(r => r.last >= cutoff), shown = hcpWho === "all" ? rows : active;
   const trend = t => t == null || Math.abs(t) < 0.05 ? `<span class="muted">–</span>` : `<span class="${t < 0 ? "hc-better" : "hc-worse"}" title="vs. 3 months ago">${t < 0 ? "▼" : "▲"} ${fmt(Math.abs(t))}</span>`;
   const seg = `<div class="seg" style="margin-bottom:12px">${[["active", `Played in the last year (${active.length})`], ["all", `Everyone (${rows.length})`]].map(([k, l]) => `<button type="button" data-hcw="${k}" aria-pressed="${hcpWho === k}">${l}</button>`).join("")}</div>`;
   const how = `<details class="hc-how"><summary>How it's calculated</summary><p>Each 18-hole score is turned into a differential using the course rating and slope for the tees played: (113 ÷ slope) × (adjusted score − rating). Scores are capped at double bogey per hole. Two 9-hole rounds are paired, in date order, into one 18-hole score. The index is the average of the best differentials from the most recent 20 scores: best 8 of 20, fewer when there are fewer scores, down to best 1 of 3. The trend compares today's index with what it was 3 months ago. "Avg vs par" is plain strokes over par across the last 20 full rounds. This is an estimate, not an official GHIN handicap.</p></details>`;
-  return card("Handicaps", "Estimated handicap index from course rating and slope, the way the World Handicap System does it.",
-    `${seg}<div class="scroll"><table class="data hc"><thead><tr><th>Golfer</th><th class="n">Index</th><th class="n">3-mo trend</th><th class="n">Counts</th><th class="n">Avg vs par</th><th class="n">Rounds</th><th>Last played</th></tr></thead><tbody>${shown.map(r => `<tr><td>${esc(r.p)}</td><td class="n hc-idx">${r.index == null ? "–" : fmt(r.index)}</td><td class="n">${trend(r.trend)}</td><td class="n">${r.use ? `best ${r.use} of ${r.of}` : `<span class="muted">needs 3</span>`}</td><td class="n">${r.bench == null ? "–" : "+" + fmt(r.bench)}</td><td class="n">${r.n}${r.nineCount ? ` <span class="muted">· ${r.nineCount} nine${r.nineCount === 1 ? "" : "s"}</span>` : ""}</td><td>${fmtDate(r.last)}</td></tr>`).join("")}</tbody></table></div>${how}`) + card("Handicap over time", "Each golfer's estimated index after every round. Lower is better. Tap a name to add or remove it.", hcpChart(rows, active, shown));
+  return card("Handicaps", "Estimated handicap index from course rating and slope, the way the World Handicap System does it. Tap a golfer to see the rounds behind it.",
+    `${seg}<div class="scroll"><table class="data hc"><thead><tr><th>Golfer</th><th class="n">Index</th><th class="n">3-mo trend</th><th class="n">Counts</th><th class="n">Avg vs par</th><th class="n">Rounds</th><th>Last played</th></tr></thead><tbody>${shown.map(r => `<tr class="clickable" data-hcd="${esc(r.p)}"><td><b class="hc-name">${esc(r.p)}</b></td><td class="n hc-idx">${r.index == null ? "–" : fmt(r.index)}</td><td class="n">${trend(r.trend)}</td><td class="n">${r.use ? `best ${r.use} of ${r.of}` : `<span class="muted">needs 3</span>`}</td><td class="n">${r.bench == null ? "–" : "+" + fmt(r.bench)}</td><td class="n">${r.n}${r.nineCount ? ` <span class="muted">· ${r.nineCount} nine${r.nineCount === 1 ? "" : "s"}</span>` : ""}</td><td>${fmtDate(r.last)}</td></tr>`).join("")}</tbody></table></div>${how}`) + hcpRounds(rows, shown) + card("Handicap over time", "Each golfer's estimated index after every round. Lower is better. Tap a name to add or remove it.", hcpChart(rows, active, shown));
 }
+// The last 20 scores behind one golfer's index.
+let hcpWhose = null;
+function hcpRounds(rows, shown) {
+  const list = shown.filter(r => r.log.length); if (!list.length) return "";
+  const r = rows.find(x => x.p === (hcpWhose || state.player)) || list.toSorted((a, b) => b.n - a.n)[0];
+  const names = [...new Set([...list, r])].sort((a, b) => a.p.localeCompare(b.p));
+  const sgn = v => { const t = fmt(Math.abs(v)); return t === "0.0" ? "0.0" : `${v < 0 ? "−" : "+"}${t}`; };
+  const move = c => c == null ? `<span class="muted">first index</span>` : !c ? `<span class="muted">no change</span>` : `<span class="${c < 0 ? "hc-better" : "hc-worse"}">${c < 0 ? "▼" : "▲"} ${fmt(Math.abs(c))}</span>`;
+  const what = x => x.parts.map(q => `${esc(q.course)} <span class="muted">${esc(q.tees)}${x.parts.length > 1 ? ` · ${q.score} for 9${q.date !== x.date ? ` on ${fmtDate(q.date)}` : ""}` : ""}</span>`).join("<br>");
+  const line = x => `<tr class="${x.counts ? "on" : ""}">
+      <td class="d">${fmtDate(x.date)}${x.counts ? `<span class="hr-tag">Counts</span>` : ""}</td>
+      <td class="w">${what(x)}</td>
+      <td class="n" data-l="Score">${x.score}${x.adj !== x.score ? `<small class="muted">used ${x.adj}</small>` : ""}</td>
+      <td class="n" data-l="Over par">${toPar(x.adj - x.par)}<small class="muted">par ${x.par}</small></td>
+      <td class="n" data-l="Rating">${sgn(x.par - x.rating)}<small class="muted">${fmt(x.rating)}</small></td>
+      <td class="n" data-l="Slope">${sgn(x.diff - (x.adj - x.rating))}<small class="muted">${x.slope}</small></td>
+      <td class="n df" data-l="Differential">${fmt(x.diff)}</td>
+      <td class="n ix" data-l="Index after">${x.after == null ? "–" : fmt(x.after)}<small>${move(x.change)}</small>${x.gone ? `<small class="muted">${fmt(x.gone.diff)} from ${fmtDate(x.gone.date)} dropped off</small>` : ""}</td></tr>`;
+  const best = r.log.filter(x => x.counts);
+  return `<div id="hc-rounds">${card(`${r.p}'s last ${r.log.length} scores`, "",
+    `<label class="field hr-who">Golfer<select id="hc-who">${names.map(x => `<option ${x === r ? "selected" : ""}>${esc(x.p)}</option>`).join("")}</select></label>
+    <p class="hr-sum"><b class="hr-big">${fmt(r.index)}</b> is the average of the ${best.length === 1 ? "best differential" : `${best.length} best differentials`}, marked <span class="hr-tag">Counts</span></p>
+    <p class="muted hr-help">Over par + rating + slope = differential. <b>Rating</b> takes strokes off when the course plays harder than its par and adds them when it plays easier. <b>Slope</b> takes strokes off above 113 and adds them below. The last column is the index after that round, and how much it moved.</p>
+    <div class="hr-wrap"><table class="hr"><thead><tr><th>Date</th><th>Course</th><th class="n">Score</th><th class="n">Over par</th><th class="n">Rating</th><th class="n">Slope</th><th class="n">Differential</th><th class="n">Index after</th></tr></thead><tbody>${r.log.map(line).join("")}</tbody></table></div>
+    ${r.log.some(x => x.adj !== x.score) ? `<p class="muted hr-help">"Used" is the score with each hole capped at double bogey.</p>` : ""}`)}</div>`;
+}
+document.addEventListener("change", e => { if (e.target.id === "hc-who") { hcpWhose = e.target.value; render(); } });
+document.addEventListener("click", e => { const t = e.target.closest("[data-hcd]"); if (!t) return; hcpWhose = t.dataset.hcd; render(); $("#hc-rounds")?.scrollIntoView({ behavior: "smooth", block: "start" }); });
 const HC_COLORS = ["#4f9dff", "#f0a830", "#3fb26b", "#e0607e", "#a07cf0", "#38c6c6", "#d98c4a", "#9aa63a"];
 let hcpPick = null;
 function hcpChart(rows, active, shown) {

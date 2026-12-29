@@ -171,3 +171,35 @@ body.hp-open { overflow: hidden; }
 .sk-detail { margin-top: 8px; padding: 10px 12px; background: var(--bg); border-radius: 10px; font-size: 14px; line-height: 1.6; min-height: 22px; }
 
 .subhead { margin: 14px 0 6px; font-size: 15px; } .card h2 + .explain + .subhead { margin-top: 4px; }
+
+/* the rounds behind a handicap */
+.hc-name { color: var(--brand2); }
+#hc-rounds { scroll-margin-top: 76px; }
+.hr-who { max-width: 260px; }
+.hr-sum { margin: 14px 0 4px; font-size: 16px; }
+.hr-big { font-size: 28px; }
+.hr-help { margin: 0 0 12px; font-size: 14px; max-width: 80ch; }
+.hr-tag { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--brand2); color: var(--card); font-size: 12px; font-weight: 700; }
+.hr { width: 100%; border-collapse: collapse; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.hr th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 600; padding: 6px 10px; border-bottom: 1px solid var(--line2); }
+.hr td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.hr .n { text-align: right; }
+.hr small { display: block; font-size: 12px; }
+.hr .d { white-space: nowrap; }
+.hr tr.on td { background: var(--brand-soft); }
+.hr .df, .hr .ix { font-weight: 700; }
+.hr .ix small { font-weight: 600; }
+.hr tr:not(.on) .df { font-weight: 500; }
+@media (max-width: 760px) {
+  .hr, .hr tbody { display: block; }
+  .hr thead { display: none; }
+  .hr tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 6px; padding: 12px; margin-bottom: 10px; border: 1px solid var(--line2); border-radius: 12px; }
+  .hr tr.on { background: var(--brand-soft); border-color: var(--brand2); }
+  .hr td, .hr tr.on td { padding: 0; border: 0; background: none; }
+  .hr .d, .hr .w { grid-column: 1 / -1; }
+  .hr .d { font-weight: 700; }
+  .hr .n { text-align: left; font-size: 16px; }
+  .hr .n::before { content: attr(data-l); display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+}
+.hr-sum .hr-tag { margin-left: 2px; }
+.hr .ix small.muted { font-weight: 400; }

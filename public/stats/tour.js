@@ -37,7 +37,9 @@ function setupMap() {
   tiles = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 19, maxZoom: 22 }).addTo(map);
   layer = L.layerGroup().addTo(map);
 }
+let mapAngle = 0; // how far the map is turned; finger moves have to be turned the same way
 function sizeMap(angle) {
+  mapAngle = angle;
   const view = $("#t-view"), W = view.clientWidth, H = view.clientHeight, Dg = Math.ceil(Math.hypot(W, H)) + 4;
   const el = $("#t-map");
   Object.assign(el.style, { width: `${Dg}px`, height: `${Dg}px`, left: `${(W - Dg) / 2}px`, top: `${(H - Dg) / 2}px`, transform: `rotate(${-angle}deg)` });
@@ -57,6 +59,32 @@ function fitRotated(points, angle, { pad = 0.86, maxZoom = 20.3 } = {}) {
   const center = toLL([cx, cy], o);
   const zoom = Math.min(maxZoom, Math.log2(156543.03392 * Math.cos(rad(center[0])) / mpp));
   map.setView(center, zoom, { animate: false });
+}
+// ---------- zoom and move a single hole ----------
+// The hole map is turned on the page, so Leaflet's own drag and pinch would go the wrong way. These do the same job on the turned map.
+let base = null, zoomed = false, viewKey = "", viewSize = "";
+const turned = (x, y) => { const a = rad(mapAngle); return L.point(x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)); };
+const freeView = () => state.hole && !trace && base; // single holes; the overview uses Leaflet's own controls
+function fromMiddle(cx, cy) { const b = $("#t-view").getBoundingClientRect(); return turned(cx - b.left - b.width / 2, cy - b.top - b.height / 2); }
+// Zoom to `zoom`, keeping the spot that was at `from` (from the middle of the map) under `to`.
+function zoomHole(zoom, from = L.point(0, 0), to = from, moving = false) {
+  zoom = Math.max(base.zoom - 2, Math.min(22, zoom));
+  const spot = map.project(map.getCenter(), map.getZoom()).add(from).multiplyBy(map.options.crs.scale(zoom) / map.options.crs.scale(map.getZoom()));
+  const center = map.unproject(spot.subtract(to), zoom);
+  map._move(center, zoom, moving ? { pinch: true, round: false } : undefined);
+  if (!moving) map._moveEnd(true);
+  setZoomed(Math.abs(zoom - base.zoom) > 0.02 || map.project(center, zoom).distanceTo(map.project(base.center, zoom)) > 4);
+}
+function setZoomed(on) { zoomed = Boolean(on); $("#t-view").classList.toggle("zoomed", zoomed); const b = $("#t-reset"); if (b) b.hidden = !zoomed; }
+function resetHole() { if (!base) return; map.setView(base.center, base.zoom, { animate: false }); setZoomed(false); }
+// After a hole is drawn: remember its normal view, and keep the zoom if it's the same hole being redrawn.
+function holeDrawn(prev) {
+  const v = $("#t-view"), key = `${state.course}|${state.hole}`;
+  base = { center: map.getCenter(), zoom: map.getZoom() };
+  viewSize = `${v.clientWidth}x${v.clientHeight}`;
+  const keep = prev && state.hole && key === viewKey;
+  viewKey = key; setZoomed(false);
+  if (keep) { map.setView(prev.center, prev.zoom, { animate: false }); setZoomed(true); }
 }
 const label = (text, cls, angle, shift = 0) => L.divIcon({ className: "tlab", html: `<span class="${cls}" style="transform:rotate(${angle}deg) translate(${shift}px,0) translate(-50%,-50%)">${text}</span>`, iconSize: [0, 0] });
 const FEAT = {
@@ -155,8 +183,10 @@ function render() {
   { const strip = $("#t-holes"), on = strip.querySelector('[aria-selected="true"]'); if (on && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = on.offsetLeft - strip.clientWidth / 2 + on.offsetWidth / 2; }
   const gh = geo?.holes.find(h => h.n === state.hole);
   const rank = new Map(difficulty(course));
+  const before = zoomed ? { center: map.getCenter(), zoom: map.getZoom() } : null;
   if (state.hole && gh) drawHole(gh); else drawOverview(geo, info);
-  setMovable(!state.hole); // the overview map can be dragged and zoomed; single holes stay fixed
+  setMovable(!state.hole); // the overview uses Leaflet's own drag and zoom; single holes use the turned-map version
+  holeDrawn(before);
   $("#t-view").classList.toggle("nomap", !geo);
   const i = nums.indexOf(state.hole);
   $("#t-prev").disabled = state.hole === 0; $("#t-next").disabled = i === nums.length - 1;
@@ -245,9 +275,9 @@ function withTraces(g, course) {
 function setMovable(on) {
   for (const k of ["dragging", "touchZoom", "scrollWheelZoom", "doubleClickZoom"]) on ? map[k].enable() : map[k].disable();
   let z = $("#t-zoom");
-  if (!z) { z = document.createElement("div"); z.id = "t-zoom"; z.innerHTML = `<button type="button" aria-label="Zoom in">+</button><button type="button" aria-label="Zoom out">−</button>`;
-    z.firstChild.onclick = () => map.zoomIn(0.75); z.lastChild.onclick = () => map.zoomOut(0.75); $("#t-view").append(z); }
-  z.hidden = !on;
+  if (!z) { z = document.createElement("div"); z.id = "t-zoom"; z.innerHTML = `<button type="button" aria-label="Zoom in">+</button><button type="button" aria-label="Zoom out">−</button><button type="button" id="t-reset" hidden>Reset</button>`;
+    const by = d => freeView() ? zoomHole(map.getZoom() + d) : map.setZoom(map.getZoom() + d, { animate: false });
+    z.children[0].onclick = () => by(0.75); z.children[1].onclick = () => by(-0.75); z.children[2].onclick = resetHole; $("#t-view").append(z); }
 }
 function traceStart() {
   const info = D.courseInfo.get(state.course), prev = geo?.holes.find(h => h.n === state.hole - 1), any = geo?.holes[0];
@@ -306,9 +336,55 @@ $("#t-side").addEventListener("click", e => { const b = e.target.closest("[data-
 $("#t-prev").addEventListener("click", () => go(-1));
 $("#t-next").addEventListener("click", () => go(1));
 document.addEventListener("keydown", e => { if (e.target.closest("input, select, textarea")) return; if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); });
-let sw = null; $("#t-view").addEventListener("touchstart", e => { sw = e.touches[0].clientX; }, { passive: true });
-$("#t-view").addEventListener("touchend", e => { if (sw == null || !state.hole) { sw = null; return; } const dx = e.changedTouches[0].clientX - sw; sw = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); });
-addEventListener("resize", () => { clearTimeout(window.__rt); window.__rt = setTimeout(render, 150); });
+// Touch on a single hole: pinch zooms, one finger moves the map once it's zoomed, and a sideways swipe changes holes
+// only when the map is at its normal size and just one finger was ever down.
+{
+  const view = $("#t-view"); let g = null;
+  const mid = t => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+  const gap = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const begin = t => { if (t.length > 1) { g.many = true; g.gap = gap(t); g.at = mid(t); } else { g.gap = 0; g.at = [t[0].clientX, t[0].clientY]; } };
+  view.addEventListener("touchstart", e => {
+    if (!freeView() || e.target.closest("#t-zoom")) return;
+    if (!g) g = { x: e.touches[0].clientX, y: e.touches[0].clientY, many: false, wasZoomed: zoomed };
+    begin(e.touches);
+  }, { passive: true });
+  view.addEventListener("touchmove", e => {
+    if (!g || !freeView()) return;
+    const t = e.touches;
+    if (t.length > 1) {
+      if (e.cancelable) e.preventDefault();
+      const d = gap(t), m = mid(t);
+      zoomHole(map.getZoom() + Math.log2(d / g.gap), fromMiddle(...g.at), fromMiddle(...m), true);
+      g.gap = d; g.at = m; g.moved = true;
+    } else if (zoomed) {
+      if (e.cancelable) e.preventDefault();
+      const m = [t[0].clientX, t[0].clientY];
+      zoomHole(map.getZoom(), fromMiddle(...g.at), fromMiddle(...m), true);
+      g.at = m; g.moved = true;
+    }
+  }, { passive: false });
+  const finish = e => {
+    if (!g) return;
+    if (e.touches.length) { begin(e.touches); return; } // a finger is still down: carry on from where it is
+    const done = g; g = null;
+    if (!freeView()) return;
+    if (done.moved) { zoomHole(map.getZoom()); return; }
+    if (done.many || done.wasZoomed || e.type === "touchcancel") return;
+    const dx = e.changedTouches[0].clientX - done.x, dy = e.changedTouches[0].clientY - done.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) go(dx < 0 ? 1 : -1);
+  };
+  view.addEventListener("touchend", finish); view.addEventListener("touchcancel", finish);
+  view.addEventListener("gesturestart", e => { if (freeView()) e.preventDefault(); }); // iPhone: pinch the map, not the page
+  // Mouse: wheel or double-click to zoom, drag to move.
+  view.addEventListener("wheel", e => { if (!freeView()) return; e.preventDefault(); const p = fromMiddle(e.clientX, e.clientY); zoomHole(map.getZoom() - Math.sign(e.deltaY) * Math.min(0.5, Math.abs(e.deltaY) / 200), p); }, { passive: false });
+  view.addEventListener("dblclick", e => { if (!freeView() || e.target.closest("#t-zoom")) return; zoomHole(map.getZoom() + 1, fromMiddle(e.clientX, e.clientY)); });
+  let drag = null;
+  view.addEventListener("mousedown", e => { if (!freeView() || e.button || e.target.closest("#t-zoom")) return; e.preventDefault(); drag = [e.clientX, e.clientY]; });
+  addEventListener("mousemove", e => { if (!drag || !freeView()) return; zoomHole(map.getZoom(), fromMiddle(...drag), fromMiddle(e.clientX, e.clientY), true); drag = [e.clientX, e.clientY]; });
+  addEventListener("mouseup", () => { if (drag && freeView()) zoomHole(map.getZoom()); drag = null; });
+}
+// Phones fire "resize" when the address bar slides away; only redraw if the map itself changed size.
+addEventListener("resize", () => { clearTimeout(window.__rt); window.__rt = setTimeout(() => { const v = $("#t-view"); if (`${v.clientWidth}x${v.clientHeight}` !== viewSize) render(); }, 150); });
 
 (async function start() {
   setupMap();
