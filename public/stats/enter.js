@@ -559,7 +559,7 @@ function modeC() {
   return `<div class="row"><span class="muted"><b>${esc(g.name)}</b> · ${multi ? `${esc(segLabel(cursor.seg))} ` : ""}hole ${cursor.hole} · par ${m.par}</span>
       <div class="tabs" role="group" aria-label="Fill order"><button type="button" data-act="dir" data-down="1" aria-selected="${cursor.down}">Down each golfer ↓</button><button type="button" data-act="dir" data-down="0" aria-selected="${!cursor.down}">Across each hole →</button></div></div>
     <div class="gridwrap"><table class="cardgrid">${head}${body}${tot}</table></div>
-    <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-act="key" data-k="${n}">${n}</button>`).join("")}
+    <div class="keypad">${/* no 1 or 9 (Dec 28, Jim) */ [2, 3, 4, 5, 6, 7, 8].map(n => `<button type="button" data-act="key" data-k="${n}">${n}</button>`).join("")}
       <button type="button" class="mk" data-act="key" data-k="f">F</button><button type="button" class="mk" data-act="key" data-k="g">G</button><button type="button" class="mk" data-act="key" data-k="sg">GG</button><button type="button" data-act="key" data-k="del" aria-label="Delete">⌫</button></div>`;
 }
 function keypad(k) {
