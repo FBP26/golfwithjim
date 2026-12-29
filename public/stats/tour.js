@@ -3,7 +3,7 @@
 // Hole outlines come from OpenStreetMap (saved as holes/<course>.json); imagery from Esri World Imagery.
 import { loadData, cachedData, expand, esc, toPar, fmtDate, resultName, RESULTS } from "./golf-data.js?v=20261215b";
 import { slugOf as slug, esriTile, wantsSummer, choosePhotos, photoDates, summerSet, summerLayers } from "./photos.js?v=20261229e";
-import { driveMark } from "./drive.js?v=20261229h";
+import { driveMark } from "./drive.js?v=20261229i";
 
 const $ = s => document.querySelector(s);
 const LABEL = { eagle: "Eagle+", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple+" };
@@ -483,7 +483,8 @@ document.addEventListener("keydown", e => { if (e.target.closest("input, select,
   addEventListener("mouseup", () => { if (drag && freeView()) zoomHole(map.getZoom()); drag = null; });
 }
 // Phones fire "resize" when the address bar slides away; only redraw if the map itself changed size.
-addEventListener("resize", () => { clearTimeout(window.__rt); window.__rt = setTimeout(() => { const v = $("#t-view"); if (`${v.clientWidth}x${v.clientHeight}` !== viewSize) render(); }, 150); });
+// Wait until a course is open: redrawing while the page loads would wipe the course and hole from the link.
+addEventListener("resize", () => { clearTimeout(window.__rt); window.__rt = setTimeout(() => { if (!state.course) return; const v = $("#t-view"); if (`${v.clientWidth}x${v.clientHeight}` !== viewSize) render(); }, 150); });
 
 (async function start() {
   setupMap();
