@@ -113,7 +113,6 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !tip.hidde
 const TERMS = {
   "FIR": "Fairways in regulation: how often the tee shot on a par 4 or 5 finished in the fairway. Tracked since October 2020.",
   "GIR": "Greens in regulation: how often the ball was on the green with two putts left for par (in one shot on a par 3, two on a par 4, three on a par 5).",
-  "F/G": "F means the fairway was hit, G the green in regulation, and GG a super green: on the green putting for eagle.",
   "Over/hole": "Average strokes over par on each hole. 1.00 is bogey golf, about 90 on a par 72.",
   "Over par / hole": "Average strokes over par on each hole. 1.00 is bogey golf, about 90 on a par 72.",
   "Avg 18": "The average score in full 18-hole rounds. Shorter rounds aren't counted.",
