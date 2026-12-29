@@ -3,7 +3,7 @@
 // Hole outlines come from OpenStreetMap (saved as holes/<course>.json); imagery from Esri World Imagery.
 import { loadData, cachedData, expand, esc, toPar, fmtDate, resultName, RESULTS } from "./golf-data.js?v=20261215b";
 import { slugOf as slug, esriTile, wantsSummer, choosePhotos, photoDates, summerSet, summerLayers } from "./photos.js?v=20261229e";
-import { driveMark } from "./drive.js?v=20261229n";
+import { driveMark } from "./drive.js?v=20261229o";
 
 const $ = s => document.querySelector(s);
 const LABEL = { eagle: "Eagle+", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple+" };
@@ -300,7 +300,7 @@ function render() {
   // every score on the hole: best result first, then the newest
   const results = [...s.hs].sort((a, b) => a.diff - b.diff || b.round.date.localeCompare(a.round.date) || a.round.player.localeCompare(b.round.player));
   const said = x => x.score === 1 ? "Ace" : { eagle: "Eagle", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple" }[resultName(x.diff)];
-  $("#t-title").textContent = `Hole ${state.hole} · Par ${h.par}${h.handicap ? ` · Hcp ${h.handicap}` : ""}`;
+  $("#t-title").textContent = `Hole\u00a0${state.hole} · Par\u00a0${h.par}${h.handicap ? ` · Hcp\u00a0${h.handicap}` : ""}`;
   $("#t-side").innerHTML = `${gh ? "" : `<p class="notice warn">No map of this hole yet.</p>`}
     <section class="card"><h3>How ${esc(state.player || "the group")} plays it</h3>
       ${s.hs.length ? `<div class="kp3"><div><b>${s.avg.toFixed(2)}</b><span>avg score</span></div><div><b>${s.over >= 0 ? "+" : ""}${s.over.toFixed(2)}</b><span>vs par</span></div><div><b>${s.hs.length}</b><span>times played</span></div></div>
