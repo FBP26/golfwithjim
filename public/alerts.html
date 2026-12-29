@@ -11,25 +11,20 @@
   <meta name="theme-color" content="#15372c">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="apple-touch-icon" href="golf-icon.png">
-  <script src="color-theme.js?v=20260926-alerts"></script>
-  <link rel="stylesheet" href="alerts.css?v=20261008-alert-names">
+  <script src="color-theme.js?v=20261229a"></script>
+  <link rel="stylesheet" href="alerts.css?v=20261229a">
   <script src="badge.js?v=20261029-app-badge" defer></script>
+<link rel="stylesheet" href="site-header.css?v=20261229a">
 </head>
 <body>
   <div id="alerts-refresh" role="status" hidden></div>
-  <header>
-    <div class="header-tools">
-    <nav class="header-nav-tabs" aria-label="Views">
-      <a class="nav-tab" href="./">List</a>
-      <a class="nav-tab" href="./?view=map">Map</a>
-      <a class="nav-tab active" href="alerts.html?release=20261008-paired-filters" aria-current="page">Alerts</a>
-      <a class="nav-tab" href="prices.html">Prices</a>
-    </nav>
+  <header class="gwj">
+    <a class="gwj-brand" href="./"><img src="golf-icon.svg" alt="">Golf With Jim</a>
+    <nav class="gwj-main" aria-label="Main"><a href="./" aria-current="page">Tee times</a><a href="stats/">Stats</a><a href="stats/tour.html">Hole preview</a><a href="stats/enter.html" class="owner-only">Enter scores</a></nav>
     <label class="theme-switch"><input id="theme-toggle" type="checkbox" role="switch">Dark mode</label>
-    </div>
-    <div class="alert-heading"><h1>My Alerts</h1></div>
-    <span>Push notifications</span>
   </header>
+  <div class="gwj-sub"><nav class="gwj-tabs" aria-label="Tee times"><a href="./">List</a><a href="./?view=map">Map</a><a href="prices.html">Prices</a><a href="alerts.html?release=20261008-paired-filters" aria-current="page">Alerts</a></nav></div>
+  <h1 class="gwj-sr">My alerts</h1>
   <main>
     <p id="status" role="status">Loading your alerts...</p>
     <section class="notifications" aria-labelledby="notification-heading">

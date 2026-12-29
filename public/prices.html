@@ -7,16 +7,20 @@
   <title>Golf With Jim | Course Prices</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="golf-icon.png">
-  <script src="color-theme.js?v=20260926-alerts"></script>
-  <link rel="stylesheet" href="alerts.css?v=20260928-prices">
+  <script src="color-theme.js?v=20261229a"></script>
+  <link rel="stylesheet" href="alerts.css?v=20261229a">
   <link rel="stylesheet" href="prices.css?v=20260928">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js" defer></script>
+<link rel="stylesheet" href="site-header.css?v=20261229a">
 </head>
 <body>
-  <header>
-    <div class="header-tools"><nav class="header-nav-tabs" aria-label="Views"><a class="nav-tab" href="./">List</a><a class="nav-tab" href="./?view=map">Map</a><a class="nav-tab" href="alerts.html">Alerts</a><a class="nav-tab active" href="prices.html" aria-current="page">Prices</a></nav><label class="theme-switch"><input id="theme-toggle" type="checkbox" role="switch">Dark mode</label></div>
-    <div class="alert-heading"><h1>Course prices</h1><img src="golf-icon.png" width="40" height="40" alt="Golf With Jim"></div>
+  <header class="gwj">
+    <a class="gwj-brand" href="./"><img src="golf-icon.svg" alt="">Golf With Jim</a>
+    <nav class="gwj-main" aria-label="Main"><a href="./" aria-current="page">Tee times</a><a href="stats/">Stats</a><a href="stats/tour.html">Hole preview</a><a href="stats/enter.html" class="owner-only">Enter scores</a></nav>
+    <label class="theme-switch"><input id="theme-toggle" type="checkbox" role="switch">Dark mode</label>
   </header>
+  <div class="gwj-sub"><nav class="gwj-tabs" aria-label="Tee times"><a href="./">List</a><a href="./?view=map">Map</a><a href="prices.html" aria-current="page">Prices</a><a href="alerts.html?release=20261008-paired-filters">Alerts</a></nav></div>
+  <h1 class="gwj-sr">Course prices</h1>
   <main>
     <form id="price-filters" class="price-filters">
       <label class="course-filter">Course<select id="price-course" required></select></label>

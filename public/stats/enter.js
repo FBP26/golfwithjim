@@ -199,7 +199,7 @@ function usualGroup() {
 
 // ---------- modes ----------
 function needSetup() {
-  if (!outing.course || !layout(outing.course, outing.tees).length) return `<div class="card empty"><p><b>Pick a course and tees</b> to start.</p><p class="muted">Not listed? <a href="course.html">Add a course or new tees</a>.</p></div>`;
+  if (!outing.course || !layout(outing.course, outing.tees).length) return `<div class="card empty"><p><b>Pick a course and tees</b> to start.</p><p class="muted">Not listed? Ask Claude to add the course or tees.</p></div>`;
   if (!outing.golfers.length) return `<div class="card empty"><p><b>Add golfers</b> above to start entering scores.</p></div>`;
   return "";
 }

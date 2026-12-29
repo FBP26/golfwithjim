@@ -5,15 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Add a Course · Golf Stats</title>
 <meta name="theme-color" content="#15392a">
+<script src="../color-theme.js?v=20261229a"></script>
 <link rel="icon" href="../golf-icon.svg">
-<link rel="stylesheet" href="golf.css?v=20261222a">
+<link rel="stylesheet" href="golf.css?v=20261229a">
 <link rel="stylesheet" href="enter.css?v=20261214o">
+<link rel="stylesheet" href="../site-header.css?v=20261229a">
 </head>
 <body>
-<header class="top">
-  <h1>Add a course or new tees</h1>
-  <nav aria-label="Golf Stats"><a href="./">Stats</a><a href="tour.html">Hole preview</a><a href="enter.html">Enter scores</a><a href="course.html" aria-current="page">Add a course</a><a href="../">Tee times</a></nav>
-</header>
+<header class="gwj sticks">
+    <a class="gwj-brand" href="../"><img src="../golf-icon.svg" alt="">Golf With Jim</a>
+    <nav class="gwj-main" aria-label="Main"><a href="../">Tee times</a><a href="./">Stats</a><a href="tour.html">Hole preview</a><a href="enter.html" class="owner-only">Enter scores</a></nav>
+    <label class="theme-switch"><input id="theme-toggle" type="checkbox" role="switch">Dark mode</label>
+  </header>
+<h1 class="gwj-sr">Add a course or new tees</h1>
 <main>
   <section class="card">
     <form id="course-form" class="course-form">

@@ -6,16 +6,20 @@
 <title>Hole Preview · Golf Stats</title>
 <meta name="description" content="Walk through every hole before you play: satellite view, distances and how the group has played it.">
 <meta name="theme-color" content="#15392a">
+<script src="../color-theme.js?v=20261229a"></script>
 <link rel="icon" href="../golf-icon.svg">
-<link rel="stylesheet" href="golf.css?v=20261222a">
+<link rel="stylesheet" href="golf.css?v=20261229a">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="tour.css?v=20261222a">
+<link rel="stylesheet" href="../site-header.css?v=20261229a">
 </head>
 <body class="tour">
-<header class="top">
-  <h1>Hole preview</h1>
-  <nav aria-label="Golf Stats"><a href="./">Stats</a><a href="tour.html" aria-current="page">Hole preview</a><a href="enter.html">Enter scores</a><a href="course.html">Add a course</a><a href="../">Tee times</a></nav>
-</header>
+<header class="gwj sticks">
+    <a class="gwj-brand" href="../"><img src="../golf-icon.svg" alt="">Golf With Jim</a>
+    <nav class="gwj-main" aria-label="Main"><a href="../">Tee times</a><a href="./">Stats</a><a href="tour.html" aria-current="page">Hole preview</a><a href="enter.html" class="owner-only">Enter scores</a></nav>
+    <label class="theme-switch"><input id="theme-toggle" type="checkbox" role="switch">Dark mode</label>
+  </header>
+<h1 class="gwj-sr">Hole preview</h1>
 <main>
   <section class="tour-main">
     <div class="tour-map-wrap card">
@@ -34,6 +38,6 @@
   </section>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script type="module" src="tour.js?v=20261215y"></script>
+<script type="module" src="tour.js?v=20261229a"></script>
 </body>
 </html>

@@ -1,6 +1,5 @@
 .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; margin-bottom: 12px; }
 .filters p { margin: 0; grid-column: 1 / -1; font-size: 13px; }
-.view-tabs { margin-bottom: 12px; }
 #view { display: flex; flex-direction: column; gap: 16px; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
@@ -62,8 +61,6 @@ table.data tr.clickable:hover td { background: var(--brand-soft); }
 table.heat { width: auto; min-width: 100%; }
 table.heat td.h { min-width: 72px; width: 72px; }
 .filters { background: var(--card); }
-.view-tabs { gap: 8px; flex-wrap: wrap; overflow: visible; }
-.view-tabs button { min-height: 42px; border-radius: 21px; padding: 0 18px; }
 @media (max-width: 640px) { body.stats main { padding: 12px; } .kpi .v { font-size: 24px; } .bar { grid-template-columns: 90px 1fr auto; } }
 .trophy .champ { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 16px; }
 .trophy .hand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }

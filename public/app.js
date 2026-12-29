@@ -616,7 +616,7 @@ async function loadInventory({ liveRefresh = false } = {}) {
   } finally {
     elements.refresh.classList.remove("refreshing");
     elements.refresh.disabled = Boolean(notificationId);
-    elements["refresh-label"].textContent = "Click to refresh tee times";
+    elements["refresh-label"].textContent = "Refresh tee times";
     elements.results.removeAttribute("aria-busy");
   }
 }

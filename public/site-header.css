@@ -1,0 +1,33 @@
+/* The one header every page shares: brand, main sections, dark mode, then a row for the section you're in. */
+.gwj, .gwj-sub { box-sizing: border-box; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0; color: #f5f6f1; background: #15372c; padding-inline: calc(20px + env(safe-area-inset-left, 0px)) calc(20px + env(safe-area-inset-right, 0px)); }
+.gwj *, .gwj-sub * { box-sizing: border-box; }
+.gwj { display: flex; align-items: center; gap: 8px 24px; min-height: 60px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); padding-bottom: 8px; border-bottom: 3px solid #c7e04a; }
+.gwj-brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; font-size: 18px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.gwj-brand img { width: 32px; height: 32px; border-radius: 8px; display: block; }
+.gwj-main { display: flex; gap: 4px; }
+.gwj-main a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border-radius: 8px; color: #dbe6df; font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.gwj-main a:hover { background: #1f4a3b; color: #fff; }
+.gwj-main a[aria-current] { background: #c7e04a; color: #15372c; }
+.gwj .theme-switch { text-transform: none; letter-spacing: 0; font-weight: 500; margin-left: auto; display: inline-flex; flex-direction: row; align-items: center; gap: 8px; min-height: 44px; color: #fff; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.gwj .theme-switch input { flex: none; width: 36px; min-width: 0; height: 20px; min-height: 0; margin: 0; padding: 0; appearance: none; -webkit-appearance: none; border: 1px solid #c1d4c8; border-radius: 12px; background: #345d46; cursor: pointer; }
+.gwj .theme-switch input::before { content: ""; display: block; width: 14px; height: 14px; margin: 2px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.gwj .theme-switch input:checked::before { transform: translateX(16px); background: #c7e04a; }
+.gwj-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 20px; padding-block: 6px; background: #0f2820; }
+.gwj-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; overflow: visible; }
+.gwj-tabs a, .gwj-tabs button { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: #cad7d0; font: 600 14px/1 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.gwj-tabs a:hover, .gwj-tabs button:hover { background: #1f4a3b; color: #fff; }
+.gwj-tabs a[aria-current], .gwj-tabs button[aria-selected="true"] { background: #2a5c48; color: #fff; }
+.gwj a:focus-visible, .gwj input:focus-visible, .gwj-sub a:focus-visible, .gwj-sub button:focus-visible { outline: 2px solid #c7e04a; outline-offset: 2px; }
+.gwj-sub .refresh-action { min-height: 40px; margin-left: auto; font-size: 13px; }
+.gwj-sub .feed-status { font-size: 12px; }
+.gwj-sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Tools only Jim uses: shown on devices where the score passcode is saved. Saving still needs the passcode. */
+html:not([data-owner]) .owner-only { display: none !important; }
+@media (min-width: 701px) { .gwj.sticks { position: sticky; top: 0; z-index: 20; } }
+@media (max-width: 700px) {
+  .gwj { flex-wrap: wrap; padding-inline: calc(12px + env(safe-area-inset-left, 0px)) calc(12px + env(safe-area-inset-right, 0px)); }
+  .gwj-main { order: 3; width: 100%; }
+  .gwj-main a { flex: 1 1 auto; padding: 0 6px; font-size: 14px; }
+  .gwj-sub { padding-inline: calc(8px + env(safe-area-inset-left, 0px)) calc(8px + env(safe-area-inset-right, 0px)); }
+  .gwj-sub .refresh-action { margin-left: 0; padding-left: 12px; }
+}

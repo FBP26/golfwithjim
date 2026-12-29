@@ -6,16 +6,21 @@
 <title>Golf Stats</title>
 <meta name="description" content="Scores, courses and records for Jim's golf group since 2017.">
 <meta name="theme-color" content="#15392a">
+<script src="../color-theme.js?v=20261229a"></script>
 <link rel="icon" href="../golf-icon.svg">
-<link rel="stylesheet" href="golf.css?v=20261222a">
-<link rel="stylesheet" href="stats.css?v=20261217q">
+<link rel="stylesheet" href="golf.css?v=20261229a">
+<link rel="stylesheet" href="stats.css?v=20261229a">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="../site-header.css?v=20261229a">
 </head>
 <body class="stats">
-<header class="top">
-  <h1>Golf Stats</h1>
-  <nav aria-label="Golf Stats"><a href="./" aria-current="page">Stats</a><a href="tour.html">Hole preview</a><a href="enter.html">Enter scores</a><a href="course.html">Add a course</a><a href="../">Tee times</a></nav>
-</header>
+<header class="gwj sticks">
+    <a class="gwj-brand" href="../"><img src="../golf-icon.svg" alt="">Golf With Jim</a>
+    <nav class="gwj-main" aria-label="Main"><a href="../">Tee times</a><a href="./" aria-current="page">Stats</a><a href="tour.html">Hole preview</a><a href="enter.html" class="owner-only">Enter scores</a></nav>
+    <label class="theme-switch"><input id="theme-toggle" type="checkbox" role="switch">Dark mode</label>
+  </header>
+<div class="gwj-sub"><div class="gwj-tabs view-tabs" role="tablist" aria-label="Stats"></div></div>
+<h1 class="gwj-sr">Golf stats</h1>
 <main>
   <section class="filters card" aria-label="Filters">
     <label class="field">Golfer<select id="f-player"></select></label>
@@ -24,7 +29,6 @@
     <label class="field">Last<select id="f-window"><option value="">All time</option><option value="30">30 days</option><option value="182">6 months</option><option value="365">12 months</option></select></label>
     <p id="data-note" class="muted"></p>
   </section>
-  <div class="tabs view-tabs" role="tablist" aria-label="Views"></div>
   <section id="view" aria-live="polite"><p class="muted">Loading every round since 2017…</p></section>
 </main>
 <div id="tip" class="tip" role="tooltip" hidden></div>
