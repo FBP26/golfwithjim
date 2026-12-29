@@ -1,6 +1,6 @@
 import { loadData, cachedData, expand, resultName, RESULTS, toPar, esc, fmtDate } from "./golf-data.js?v=20261229p";
 import { esriTile, wantsSummer, choosePhotos, photoDates, summerSet, nativeZoom } from "./photos.js?v=20261229f";
-import { drawHolePicture } from "./hole-pic.js?v=20261229a";
+import { drawHolePicture } from "./hole-pic.js?v=20261229b";
 import { withPublished } from "./hole-lines.js?v=20261229p";
 import { makeGolferViews } from "./golfer.js?v=20261229u";
 
@@ -111,25 +111,14 @@ document.addEventListener("click", e => {
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !tip.hidden) closeTip(); });
 // Golf shorthand, explained: every column name listed here gets a "?" to tap.
 const TERMS = {
-  "FIR": "Fairways in regulation: how often the tee shot on a par 4 or 5 finished in the fairway. Tracked since October 2020.",
-  "GIR": "Greens in regulation: how often the ball was on the green with two putts left for par (in one shot on a par 3, two on a par 4, three on a par 5).",
-  "Over/hole": "Average strokes over par on each hole. 1.00 is bogey golf, about 90 on a par 72.",
-  "Over par / hole": "Average strokes over par on each hole. 1.00 is bogey golf, about 90 on a par 72.",
-  "Avg 18": "The average score in full 18-hole rounds. Shorter rounds aren't counted.",
-  "Best 18": "The lowest score in a full 18-hole round.",
-  "+/-": "Strokes over or under par for the round. E is even par.",
-  "Hcp": "The hole's handicap on the scorecard: 1 is meant to be the hardest hole and 18 the easiest.",
   "Index": "The estimated handicap index: the average of the best scores from the last 20, adjusted for how hard each course is. Lower is better.",
   "Last 5 avg": "The average adjusted score from the last 5 rounds. ▼ means playing better than usual, ▲ worse. It runs higher than the index because the index only uses the best rounds.",
   "Counts": "How many scores the index is built from. With 20 or more scores, the best 8 of the latest 20 count.",
-  "Avg vs par": "Average strokes over par across the last 20 full rounds.",
   "Rating": "The course rating: what a scratch golfer is expected to shoot from those tees. The number shown is what that did to this score.",
   "Slope": "How much harder the course gets for a regular golfer. 113 is average, and a higher slope helps your handicap.",
   "Differential": "One round turned into a handicap number: 113 ÷ slope × (score − rating). Your index is the average of the best ones.",
   "Index after": "The handicap index once that round was added, and how much it moved.",
   "Holes/18": "Holes played divided by 18: how many full rounds' worth of golf that is.",
-  "Birdies+": "Birdies and eagles together.",
-  "Miles": "The yardage of every hole played, added up in miles.",
 };
 function addHelp() {
   document.querySelectorAll("#view table th").forEach(th => { const t = th.textContent.trim(); if (!TERMS[t] || th.querySelector(".q")) return; th.dataset.name = t; th.insertAdjacentHTML("beforeend", ` <button type="button" class="q" data-term="${esc(t)}" aria-label="What does ${esc(t)} mean?">?</button>`); });
@@ -695,7 +684,7 @@ async function bigPhoto(el, line, summer) {
   const base = find(D.layouts.get(course)?.get("White") || tees[0]?.[1] || []), dates = await photoDates(course), native = summer ? 19 : await nativeZoom(course, ...line.at(-1));
   if (!el.isConnected) return;
   const rows = tees.map(([t, card]) => [t, find(card)?.yards]).filter(r => r[1]).sort((a, b) => b[1] - a[1]).map(([t, y]) => [t, `${y} yds`]);
-  drawHolePicture(el, { line, par: base?.par, rows, dates, summer: dates.summer ? summer : null, native });
+  drawHolePicture(el, { line, par: base?.par, yards: base?.yards, rows, dates, summer: dates.summer ? summer : null, native });
 }
 const redrawPhotos = () => { for (const el of document.querySelectorAll(".hphoto[data-done]")) delete el.dataset.done; fillPhotos(); };
 document.addEventListener("click", e => { const b = e.target.closest(".hphoto .mapphoto button"); if (!b || b.getAttribute("aria-pressed") === "true") return; choosePhotos(b.dataset.s === "1"); redrawPhotos(); });

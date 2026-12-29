@@ -3,7 +3,7 @@
 // Hole outlines come from OpenStreetMap (saved as holes/<course>.json); imagery from Esri World Imagery.
 import { loadData, cachedData, expand, esc, toPar, fmtDate, resultName, RESULTS } from "./golf-data.js?v=20261229q";
 import { slugOf as slug, esriTile, wantsSummer, choosePhotos, photoDates, summerSet, summerLayers, nativeZoom } from "./photos.js?v=20261229f";
-import { teeStyle } from "./hole-pic.js?v=20261229a";
+import { teeStyle } from "./hole-pic.js?v=20261229b";
 import { driveMark } from "./drive.js?v=20261229q";
 import { publishedLines, withLines, withPublished, isPublished, publishLine } from "./hole-lines.js?v=20261229p";
 
@@ -175,7 +175,7 @@ function recheckBox() {
   putBox(box, ok.some(s => Math.abs(s[0] - now[0]) < 1 && Math.abs(s[1] - now[1]) < 1) && fine(now) ? now : ok.find(fine) || null);
 }
 
-function drawHole(h, par) {
+function drawHole(h, par, yards) {
   layer.clearLayers();
   // Par 5s: the line drawn bends at the drive instead of at the traced corner (see drive.js).
   const mark = driveMark(h.line, par), line = mark.line, tee = line[0], green = line.at(-1);
@@ -186,6 +186,7 @@ function drawHole(h, par) {
   L.polyline(line, { color: "#ffffff", weight: 3, opacity: 0.9, dashArray: "8 8", interactive: false }).addTo(layer);
   L.circleMarker(tee, { radius: 6, color: "#fff", weight: 2, fillColor: "#15392a", fillOpacity: 1 }).addTo(layer);
   L.marker(green, { icon: label("⛳", "tflag", angle), interactive: false }).addTo(layer);
+  if (par === 3 && yards) L.marker(green, { icon: label(`${yards} yds`, "tdist", angle, 54), interactive: false }).addTo(layer); // the card's distance, beside the flag
   const total = pathLen(line);
   for (const yd of [100, 150, 200, 250, 300]) {
     const m = yd / YD; if (m > total - 40) continue;
@@ -265,7 +266,7 @@ function render() {
   placing = true;
   const before = zoomed ? { center: map.getCenter(), zoom: map.getZoom() } : null;
   let drawn = null;
-  if (state.hole && gh) drawn = drawHole(gh, card.find(h => h.hole === state.hole)?.par); else drawOverview(geo, info);
+  if (state.hole && gh) { const x = card.find(h => h.hole === state.hole); drawn = drawHole(gh, x?.par, x?.yards); } else drawOverview(geo, info);
   setMovable(!state.hole); // the overview uses Leaflet's own drag and zoom; single holes use the turned-map version
   {
     const far = (a, b) => (b[2] || 0) - (a[2] || 0); // longest tees first

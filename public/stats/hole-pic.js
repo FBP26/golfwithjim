@@ -11,7 +11,7 @@ const R = Math.PI / 180, YD = 1.09361, EQ = 156543.03;
 const hits = (a, b, gap = 0) => a[0] < b[2] + gap && a[2] > b[0] - gap && a[1] < b[3] + gap && a[3] > b[1] - gap;
 
 // el: the empty picture. rows: [tee, "297 yds"], longest first. dates: { summer, other } from photoDates. summer: the summer photo's tiles, or null for the other one.
-export function drawHolePicture(el, { line: traced, par, rows = [], dates = {}, summer = null, native = 19 }) {
+export function drawHolePicture(el, { line: traced, par, yards = 0, rows = [], dates = {}, summer = null, native = 19 }) {
   const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
   const one = (x, s) => `<button type="button" data-s="${s}" aria-pressed="${Boolean(summer) === Boolean(s)}">${x.season}<small>${x.when}</small></button>`;
   el.innerHTML = `<div class="hp-map"></div><div class="mapphoto" role="group" aria-label="Photo">${dates.summer && dates.other ? one(dates.summer, 1) + one(dates.other, 0) : dates.other ? `<span>Photo: ${dates.other.when}</span>` : ""}</div>
@@ -31,7 +31,8 @@ export function drawHolePicture(el, { line: traced, par, rows = [], dates = {}, 
   const pill = (at, text) => ({ at: turn(at), text, kind: "drive", w: text.length * 6.7 + 12 });
   for (const t of turns) marks.push(pill(t.at, drive ? `${t.yards} from drive` : `${t.yards} to the turn`));
   if (drive) marks.push(pill(drive.at, `${drive.yards} drive`));
-  const tagAt = (m, x, y, flip) => m.kind === "yd" ? [x + 9, y - 9, x + 9 + m.w, y + 9] : flip ? [x + 11, y - 10, x + 11 + m.w, y + 10] : [x - 11 - m.w, y - 10, x - 11, y + 10];
+  if (par === 3 && yards) marks.push({ at: q.at(-1), text: `${yards} yds`, kind: "dist", w: `${yards} yds`.length * 8 + 14 }); // the card's distance, beside the green
+  const tagAt = (m, x, y, flip) => m.kind === "dist" ? [x + 12, y - 12, x + 12 + m.w, y + 12] : m.kind === "yd" ? [x + 9, y - 9, x + 9 + m.w, y + 9] : flip ? [x + 11, y - 10, x + 11 + m.w, y + 10] : [x - 11 - m.w, y - 10, x - 11, y + 10];
 
   // Biggest size that fits, then move and shrink it only as much as the buttons and the tee distances need. The box goes bottom left when it can.
   const us = q.map(p => p[0]), vs = q.map(p => p[1]), mu = (Math.min(...us) + Math.max(...us)) / 2, mv = (Math.min(...vs) + Math.max(...vs)) / 2, hu = (Math.max(...us) - Math.min(...us)) / 2, hv = (Math.max(...vs) - Math.min(...vs)) / 2;
@@ -66,6 +67,7 @@ export function drawHolePicture(el, { line: traced, par, rows = [], dates = {}, 
   const f = v => v.toFixed(1), pt = p => hit.at(p).map(f), [tx, ty] = pt(q[0]), [gx, gy] = pt(q.at(-1));
   const svg = marks.map((m, i) => { const [x, y] = pt(m.at), t = hit.tags[i] || tagAt(m, ...hit.at(m.at));
     return m.kind === "yd" ? `<circle cx="${x}" cy="${y}" r="4" fill="#ffcf3a" stroke="#111" stroke-width=".8"/><text class="yd" x="${f(t[0])}" y="${f(t[1] + 14)}">${m.text}</text>`
+      : m.kind === "dist" ? `<rect x="${f(t[0])}" y="${f(t[1])}" width="${f(m.w)}" height="24" rx="7"/><text class="ds" x="${f((t[0] + t[2]) / 2)}" y="${f(t[1] + 17)}">${m.text}</text>`
       : `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#15392a" stroke-width="2"/><rect x="${f(t[0])}" y="${f(t[1])}" width="${f(m.w)}" height="20" rx="6"/><text class="dr" x="${f((t[0] + t[2]) / 2)}" y="${f(t[1] + 14.3)}">${m.text}</text>`; }).join("");
   map.innerHTML = `<div class="hp-rot" style="transform:translate(${W / 2}px,${H / 2}px) rotate(${-brg / R}deg) scale(${scale})">${tiles}</div><svg class="hp-marks" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><polyline points="${q.map(p => pt(p).join(",")).join(" ")}" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="6 5" opacity=".92"/><circle cx="${tx}" cy="${ty}" r="4.5" fill="#4f9dff" stroke="#fff" stroke-width="1.2"/><circle cx="${gx}" cy="${gy}" r="5" fill="#f2d33c" stroke="#111"/>${svg}</svg>`;
 }
