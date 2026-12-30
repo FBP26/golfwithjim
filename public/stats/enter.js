@@ -1034,7 +1034,7 @@ function renderRecent() {
   }
   const fresh = d => Boolean(d.at) && Date.now() - new Date(d.at) < 600000;
   const list = [...days.values()].sort((a, b) => (fresh(b) - fresh(a)) || b.date.localeCompare(a.date) || b.at.localeCompare(a.at) || a.course.localeCompare(b.course));
-  const when = d => { if (d.other) return "saved on another device"; if (!d.at) return ""; if (fresh(d)) return `<span class="just">✓ just saved</span>`; return `saved ${new Date(d.at).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`; };
+  const when = d => { if (fresh(d)) return `<span class="just">✓ just saved</span>`; if (d.other) return "saved on another device"; if (!d.at) return ""; return `saved ${new Date(d.at).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`; };
   const few = matchMedia("(max-width: 700px)").matches ? 1 : 3; // keep it short on phones
   el.innerHTML = `<h2>Recent rounds</h2><ul>${list.slice(0, recentAll ? 15 : few).map(d => `<li><div><b>${esc(d.course)}</b> · ${fmtDate(d.date)} <small>${when(d)}</small></div><div class="rs">${[...d.who].sort((a, b) => a[0].localeCompare(b[0])).map(([p, rs]) => `<span>${esc(p)} <b>${rs.sort((a, b) => a.roundNumber - b.roundNumber).map(r => r.score + (r.count < 18 ? `<i> (${r.count} holes)</i>` : "")).join(" + ")}</b></span>`).join("")}</div></li>`).join("")}</ul>${list.length > few ? `<button type="button" class="more-rounds" id="recent-more" aria-expanded="${recentAll}">${recentAll ? "Show fewer" : "Show more"}</button>` : ""}`;
   el.hidden = !list.length;
