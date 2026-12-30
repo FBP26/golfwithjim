@@ -165,7 +165,7 @@ function stackedBars(groups, keys, colors, { height = 260, labels = {} } = {}) {
 }
 function hbars(rows, { color = "var(--brand2)", fmtv = v => v } = {}) {
   const max = Math.max(...rows.map(r => r.v), 1);
-  return `<div class="bars">${rows.map(r => `<div class="bar"><span>${esc(r.label)}</span><div class="track"><div class="fill" style="width:${100 * r.v / max}%;background:${r.color || color}"></div></div><span class="num">${r.note ?? fmtv(r.v)}</span></div>`).join("")}</div>`;
+  return `<div class="bars">${rows.map(r => `<${r.href ? `a href="${r.href}"` : "div"} class="bar"><span>${esc(r.label)}</span><div class="track"><div class="fill" style="width:${100 * r.v / max}%;background:${r.color || color}"></div></div><span class="num">${r.note ?? fmtv(r.v)}</span></${r.href ? "a" : "div"}>`).join("")}</div>`;
 }
 function heatTable(rows, cols, cell, { first = "", firstCells = r => r.label, rowAttr = () => "" } = {}) {
   const all = rows.flatMap(r => cols.map(c => cell(r, c)).filter(Number.isFinite)); const max = Math.max(...all, 1);
@@ -203,7 +203,7 @@ function overview() {
     ${card("Are you improving?", "The same numbers over different stretches. Average and best only count full 18-hole rounds.", `<div class="scroll"><table class="data"><thead><tr><th>Stretch</th><th class="n">Rounds</th><th class="n">Avg 18</th><th class="n">Best 18</th><th class="n">Over par / hole</th><th class="n">FIR</th><th class="n">GIR</th></tr></thead><tbody>${windows}</tbody></table></div>`)}
     <div class="two">
       ${card("After the tee shot and approach", "How the hole ended after each tee shot and approach. The number on the right is how many holes. Holes with fairways and greens tracked only.", `<h3 class="subhead">Par 4s and 5s</h3>${fl}<h3 class="subhead">Par 3s</h3>${flow(holes, true)}`)}
-      ${state.player ? card(`${esc(state.player)}'s best holes`, "The 100 holes with the most good scores: most birdies and eagles first, then most pars, then most bogeys. Click a picture for a closer look.", bestHolesFor(holes)) : card("Most birdied holes", "Holes with the most birdies or better.", birdied)}
+      ${state.player ? card(`${esc(state.player)}'s best holes`, "The 100 holes with the most good scores: most birdies and eagles first, then most pars, then most bogeys. Click a picture for a closer look.", bestHolesFor(holes)) : card("Most birdied holes", "Holes with the most birdies or better. Tap one to see it.", birdied)}
     </div>
     ${card("From tee to finish", "Follow every tracked hole from the tee shot to the result. Band width = number of holes. Click a bar or band for its totals.", `<h3 class="subhead">Par 4s and 5s: tee shot → approach → result</h3>${flowSankey(holes)}<h3 class="subhead">Par 3s: tee shot → result</h3>${flowSankey(holes, true)}`)}`;
 }
@@ -238,7 +238,8 @@ const skInfo = new Map(); let skN = 0;
 function flowSankey(holes, par3 = false) {
   const hs = par3 ? flowTracked3(holes) : flowTracked(holes);
   if (!hs.length) return `<p class="muted">No tracked ${par3 ? "par-3 greens" : "fairways and greens"} for these filters.</p>`;
-  const W = par3 ? 560 : 900, H = 340, nodeW = 14, gap = 14, outs = flowOuts(hs, par3);
+  const small0 = phone(), W = small0 ? (par3 ? 380 : 440) : par3 ? 560 : 900, H = small0 ? 380 : 340, // phones: a narrower drawing, so its words aren't shrunk
+     nodeW = 14, gap = 14, outs = flowOuts(hs, par3);
   const teeCol = { fw: "#3d8f5f", nofw: "#9a8a5a" }, appCol = { sg: "#c9a227", g: "#4f9dff", miss: "#7a7f86" };
   const stages = par3
     ? [{ key: flowApp, items: FLOW_APP3, col: k => appCol[k], name: "Tee shot" }, { key: flowOut, items: outs, col: (k, c) => c, name: "Result" }]
@@ -256,7 +257,7 @@ function flowSankey(holes, par3 = false) {
     return `<path ${id(`<b>${L.a.l} → ${L.b.l}</b>: ${L.n.toLocaleString()} holes · ${pctR(L.n, L.a.n)} of ${L.a.l.toLowerCase()} · ${pctR(L.n, L.b.n)} of ${L.b.l.toLowerCase()} · ${vsPar(L.hs)}`)} d="M${x0},${y0} C${mx},${y0} ${mx},${y1} ${x1},${y1}" stroke="${L.c}" stroke-width="${Math.max(1, w)}" fill="none" opacity=".45"><title>${L.a.l} → ${L.b.l}: ${L.n}</title></path>`; }).join("");
   const last = stages.length - 1;
   const nodes = levels.flatMap((lv, i) => lv.map(n => { const x = i === last ? n.x - 6 : n.x + nodeW + 6, anc = i === last ? "end" : "start", mid = n.y + n.h / 2, small = n.h < 26, attr = id(nodeInfo(n, i));
-    return `<rect ${attr} x="${n.x}" y="${n.y}" width="${nodeW}" height="${n.h}" rx="3" fill="${n.c}"/><text ${attr} x="${x}" y="${mid}" dy="${small ? 4 : -2}" text-anchor="${anc}">${n.l}${small ? ` <tspan class="sub">${n.n} · ${pctR(n.n, tot)}</tspan>` : ""}</text>${small ? "" : `<text ${attr} class="sub" x="${x}" y="${mid}" dy="13" text-anchor="${anc}">${n.n} · ${pctR(n.n, tot)}</text>`}`; })).join("");
+    return `<rect ${attr} x="${n.x}" y="${n.y}" width="${nodeW}" height="${n.h}" rx="3" fill="${n.c}"/><text ${attr} x="${x}" y="${mid}" dy="${small ? 4 : -2}" text-anchor="${anc}">${n.l}${small && !small0 ? ` <tspan class="sub">${n.n} · ${pctR(n.n, tot)}</tspan>` : ""}</text>${small ? "" : `<text ${attr} class="sub" x="${x}" y="${mid}" dy="13" text-anchor="${anc}">${n.n} · ${pctR(n.n, tot)}</text>`}`; })).join("");
   return `<div class="sk-wrap"><svg class="sk" viewBox="0 -18 ${W} ${H + 26}" width="100%" style="max-height:480px" role="img" aria-label="Tee shot to result">${paths}${nodes}</svg><div class="sk-detail muted">Click a bar or band for its totals.</div></div>`;
 }
 document.addEventListener("click", e => { const t = e.target.closest("[data-ski]"); if (!t) return; const w = t.closest(".sk-wrap"); w.querySelectorAll(".sk-on").forEach(x => x.classList.remove("sk-on"));
@@ -275,7 +276,7 @@ function bestHolesFor(holes, limit = 100) {
 }
 function mostBirdied(holes) {
   const m = new Map(); for (const h of holes.filter(h => h.diff < 0)) { const k = `${h.round.course}|${h.hole}`; m.set(k, (m.get(k) || 0) + 1); }
-  const rows = [...m].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => { const [c, hole] = k.split("|"); return { label: `${c} #${hole}`, v }; });
+  const rows = [...m].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => { const [c, hole] = k.split("|"); return { label: `${c} #${hole}`, v, href: tourLink(c, Number(hole)) }; });
   return rows.length ? hbars(rows, { color: COLORS.birdie }) : `<p class="muted">No birdies yet for these filters.</p>`;
 }
 
@@ -491,11 +492,14 @@ function trophiesView() {
 // The best hole anyone in the group made at a major, with its picture.
 function shotOfDay(m) {
   const cx = String(m.complex || "").toLowerCase(); if (!cx) return "";
-  const hs = D.rounds.filter(r => r.date === m.date && complexOf(r.course).toLowerCase() === cx).flatMap(r => r.holes.map(h => ({ ...h, r }))).filter(h => h.diff < 0);
+  // "Mattaponi" is Mattaponi Springs in the scores, and a major can be listed a day away from its rounds.
+  const there = D.rounds.filter(r => complexOf(r.course).toLowerCase().startsWith(cx)), off = r => Math.abs(Date.parse(r.date) - Date.parse(m.date)) / 86400000;
+  const day = there.some(r => r.date === m.date) ? 0 : 1, hs = there.filter(r => off(r) === day).flatMap(r => r.holes.map(h => ({ ...h, r }))).filter(h => h.diff < 0);
   if (!hs.length) return "";
   const best = Math.min(...hs.map(h => h.diff)), top = hs.filter(h => h.diff === best);
-  const h = top[0], who = [...new Set(top.map(x => `${x.r.player} on ${x.hole}`))];
-  return `<a class="shot" href="${tourLink(h.r.course, h.hole)}" title="Open hole ${h.hole} in Hole preview">${holePh(h.r.course, h.hole, "mini")}<span><small class="muted">Shot of the day</small><br><b>${LABEL[resultName(best)].replace("+", "")}</b> · ${esc(who.slice(0, 3).join(", "))}${who.length > 3 ? ` +${who.length - 3} more` : ""}</span></a>`;
+  const each = [...new Map(top.map(h => [`${h.r.player}|${h.r.course}|${h.hole}`, h])).values()].sort((a, b) => a.r.player.localeCompare(b.r.player) || a.hole - b.hole);
+  return `<div class="shots"><small class="muted">${each.length === 1 ? "Shot" : "Shots"} of the day</small><b>${LABEL[resultName(best)]}${each.length > 1 ? `s (${each.length})` : ""}</b>
+    <div class="shotgrid">${each.map(h => `<a class="shot" href="${tourLink(h.r.course, h.hole)}" title="See hole ${h.hole}">${holePh(h.r.course, h.hole, "mini")}<span>${esc(h.r.player)}<small class="muted">#${h.hole} · par ${h.par}</small></span></a>`).join("")}</div></div>`;
 }
 // Coordinates for a major's course: a course in that complex, else one whose name starts with it, else Richmond.
 function majorLoc(complex) {

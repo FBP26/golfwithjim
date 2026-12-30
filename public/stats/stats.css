@@ -311,3 +311,10 @@ table.data > thead th { z-index: 2; }
 .bd-x .rstrip { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .bd-x .xp { font-size: 14px; }
 details.sec { scroll-margin-top: 76px; } @media (max-width: 700px) { details.sec { scroll-margin-top: calc(12px + env(safe-area-inset-top, 0px)); } }
+/* bar charts: the name column is as wide as its longest name, so nothing is cut off */
+.bars { display: grid; grid-template-columns: fit-content(50%) minmax(60px, 1fr) auto; gap: 7px 12px; }
+.bars > .bar { grid-column: 1 / -1; grid-template-columns: subgrid; color: inherit; text-decoration: none; } .bars > .bar > span:first-child { white-space: normal; overflow: visible; } .bars > .bar .num { min-width: 0; }
+a.bar:hover > span:first-child { text-decoration: underline; }
+/* every shot of the day, each with its hole */
+.shots { margin: 8px 0; } .shots > small { display: block; } .shotgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px 12px; margin-top: 6px; }
+.shotgrid .shot { margin: 0; line-height: 1.25; } .shotgrid .shot .hphoto.mini { width: 40px; flex: none; } .shotgrid .shot small { display: block; font-size: 12.5px; }
