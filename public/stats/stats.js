@@ -2,7 +2,7 @@ import { loadData, cachedData, expand, resultName, RESULTS, toPar, esc, fmtDate 
 import { esriTile, wantsSummer, choosePhotos, photoDates, summerSet, nativeZoom } from "./photos.js?v=20261229f";
 import { drawHolePicture } from "./hole-pic.js?v=20261229c";
 import { withPublished } from "./hole-lines.js?v=20261229p";
-import { makeGolferViews } from "./golfer.js?v=20261229v";
+import { makeGolferViews } from "./golfer.js?v=20261229w";
 
 const $ = s => document.querySelector(s);
 const COLORS = { eagle: "var(--eagle)", birdie: "var(--birdie)", par: "#7f9c8a", bogey: "#e9b679", double: "var(--double)", triple: "var(--triple)" };
@@ -263,7 +263,7 @@ function bestHolesFor(holes, limit = 100) {
     return { course, hole: Number(n), hs, c, pts: c.birdie + 3 * c.eagle, par: last.par, yards: last.yards || 0, hcp: last.handicap || 99 }; });
   rows.sort((a, b) => (b.c.eagle + b.c.birdie) - (a.c.eagle + a.c.birdie) || b.c.eagle - a.c.eagle || b.c.par - a.c.par || b.c.bogey - a.c.bogey || b.c.double - a.c.double || a.hcp - b.hcp || b.yards - a.yards);
   if (!rows.length) return `<p class="muted">No holes for these filters.</p>`;
-  return `<div class="scroll"><table class="data bestholes"><thead><tr><th></th><th>Hole</th><th class="n">Eagle</th><th class="n">Birdie</th><th class="n">Par</th><th class="n">Bogey</th><th class="n">Double+</th><th class="n">Played</th></tr></thead><tbody>${rows.slice(0, limit).map(r => `<tr>
+  return `<div class="scroll"><table class="data fit bestholes"><thead><tr><th></th><th>Hole</th><th class="n">Eagle</th><th class="n">Birdie</th><th class="n">Par</th><th class="n">Bogey</th><th class="n">Double<wbr>+</th><th class="n">Played</th></tr></thead><tbody>${rows.slice(0, limit).map(r => `<tr>
     <td class="ph"><a href="${tourLink(r.course, r.hole)}">${holePh(r.course, r.hole, "mini")}</a></td>
     <td><b>${esc(r.course)} #${r.hole}</b><br><span class="muted">par ${r.par}${r.yards ? ` · ${r.yards}` : ""}${r.hcp < 99 ? ` · hcp ${r.hcp}` : ""}</span></td>
     <td class="n">${r.c.eagle || ""}</td><td class="n">${r.c.birdie || ""}</td><td class="n">${r.c.par || ""}</td><td class="n">${r.c.bogey || ""}</td><td class="n">${(r.c.double + r.c.triple) || ""}</td><td class="n">${r.hs.length}</td></tr>`).join("")}</tbody></table></div>`;

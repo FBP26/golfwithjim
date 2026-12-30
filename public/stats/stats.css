@@ -238,7 +238,10 @@ button.kpi:hover { background: var(--brand-soft); } button.kpi[aria-expanded="tr
 @media (max-width: 700px) {
   .kpis.taps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .kpis.taps .kpi { padding: 12px 14px; }
   .sec > summary { padding: 14px 44px 14px 16px; } .sec-b { padding: 0 14px 16px; } .sec-g { flex-basis: 100%; }
-  .sec-b .scorecard td, .sec-b .scorecard th, .tip.sheet .scorecard td, .tip.sheet .scorecard th { min-width: 21px; padding: 3px 2px; font-size: 11px; } .sec-b .bar { grid-template-columns: 58px 1fr auto; }
+  /* scorecards use the whole width */
+  .sec-b .scorecard, .tip.sheet .scorecard { width: 100%; }
+  .sec-b .scorecard td, .sec-b .scorecard th, .tip.sheet .scorecard td, .tip.sheet .scorecard th { min-width: 0; padding: 6px 1px; font-size: 14px; }
+  .sec-b .scorecard th, .tip.sheet .scorecard th { font-size: 12px; } .sec-b .scorecard th:first-child, .tip.sheet .scorecard th:first-child { padding-inline: 3px; max-width: 72px; overflow-wrap: anywhere; } .sec-b .bar { grid-template-columns: 58px 1fr auto; }
   .mehead h2 { font-size: 26px; } .me-pick { flex: 1 1 100%; }
 }
 .me-pick .field, .me-pick select { min-width: 0; width: 100%; }
@@ -277,3 +280,16 @@ table.data > thead th { z-index: 2; }
   #holepop { place-items: start center; }
   .hp-x { position: fixed; z-index: 5; top: calc(37px + var(--st)); right: calc(37px + var(--sr)); width: 44px; height: 44px; padding: 0; border-radius: 50%; background: rgba(8, 18, 13, .82); color: #fff; font-size: 26px; }
 }
+.xs-yes { display: none; }
+/* phone: tables on My stats and The best fit the screen, so every column shows without sliding sideways */
+@media (max-width: 700px) {
+  table.data.fit { font-size: 13px; }
+  table.data.fit > thead > tr > th, table.data.fit > tbody > tr:not(.expand) > td { padding: 7px 3px; white-space: normal; }
+  table.data.fit > thead > tr > th { font-size: 10.5px; letter-spacing: -.02em; line-height: 1.2; vertical-align: bottom; }
+  table.data.fit > tbody > tr:not(.expand) > td.n { white-space: nowrap; }
+  table.data.fit > tbody > tr:not(.expand) > td.ph { width: 40px; } table.data.fit .hphoto.mini { width: 32px; }
+}
+@media (max-width: 700px) { table.data.fit .xs-no { display: none; } table.data.fit .xs-yes { display: block; color: var(--muted); font-size: 11.5px; } table.data.fit .pill { padding-inline: 7px; font-size: 12px; } }
+@media (max-width: 700px) { table.data.fit.bestholes { font-size: 12.5px; } table.data.fit.bestholes > tbody > tr > td.ph { width: 28px; } table.data.fit.bestholes .hphoto.mini { width: 26px; } }
+@media (max-width: 380px) { table.data.fit > thead > tr > th { font-size: 9.5px; } table.data.fit > thead > tr > th, table.data.fit > tbody > tr:not(.expand) > td { padding-inline: 2px; } }
+@media (min-width: 701px) { .sec-b .scroll > div > .scorecard { font-size: 15px; } .sec-b .scroll > div > .scorecard td, .sec-b .scroll > div > .scorecard th { min-width: 46px; padding: 7px 8px; } }
