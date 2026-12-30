@@ -35,7 +35,7 @@ export function makeGolferViews(H) {
   const top = (list, val, low) => list.reduce((b, x) => { const v = val(x); if (!Number.isFinite(v)) return b; return !b || (low ? v < b.v : v > b.v) || (v === b.v && (x.r || x).date > (b.x.r || b.x).date) ? { v, x } : b; }, null);
   function records(rounds) {
     const cards = cardsOf(rounds), full = cards.filter(c => c.full), out = [];
-    const add = (name, value, r, note = "") => out.push({ name, value, r, note });
+    const add = (name, value, r, note = "", all = null) => out.push({ name, value, r, note, all });
     const best = full.reduce((b, r) => !b || byBest(r, b) < 0 ? r : b, null); if (best) add("Lowest 18", best.score, best, `par ${best.par}`);
     const over = r => r.score - r.par, other = (list, v, same) => list.some(x => over(x) === v && !same(x)) ? list.filter(x => !same(x)) : list; // on a tie, show a round that isn't already listed above
     const vs = full.length ? top(other(full, Math.min(...full.map(over)), r => r === best), over, true) : null; if (vs) add("Best vs par", toPar(vs.v), vs.x, `${vs.x.score} on a par ${vs.x.par}`);
@@ -44,6 +44,9 @@ export function makeGolferViews(H) {
     const birds = top(cards, r => r.holes.filter(h => h.diff < 0).length); if (birds?.v) add("Most birdies", birds.v, birds.x);
     const pars = top(cards, r => r.holes.filter(h => h.diff <= 0).length); if (pars?.v) add("Most pars or better", pars.v, pars.x);
     const hot = top(cards, r => run(r, h => h.diff < 0)); if (hot?.v) add("Birdie-or-better run", hot.v, hot.x);
+    // rounds in a row with a birdie or better in each: every round counts, nines too
+    let row = [], birdRow = []; for (const r of cards.toSorted((a, b) => a.date.localeCompare(b.date) || a.roundNumber - b.roundNumber)) { row = r.holes.some(h => h.diff < 0) ? [...row, r] : []; if (row.length && row.length >= birdRow.length) birdRow = row; }
+    if (birdRow.length) add("Birdie rounds in a row", birdRow.length, birdRow.at(-1), "at least one in each", birdRow);
     const streak = top(cards, r => run(r, h => h.diff <= 0)); if (streak?.v > 1) add("Par-or-better run", streak.v, streak.x);
     const clean = top(cards, r => run(r, h => h.diff <= 1)); if (clean?.v > 1) add("Bogey-or-better run", clean.v, clean.x);
     const drives = r => r.holes.filter(h => h.par > 3), fairways = top(full.filter(r => drives(r).filter(h => h.fir != null).length >= drives(r).length - 1), r => drives(r).filter(h => h.fir).length); if (fairways?.v) add("Most fairways hit", fairways.v, fairways.x, `of ${drives(fairways.x).length}`);
@@ -107,7 +110,7 @@ export function makeGolferViews(H) {
       <h3 class="subhead">Year by year</h3>${table(["Year", ["Rounds"], ["Avg 18"], ["Best 18"], ["Over/<wbr>hole"], ["Birdies+"], ["FIR"], ["GIR"]], perYear.map(x => `<tr><td>${x.rounds[0].year}</td><td class="n">${x.n}</td><td class="n">${fmt(x.avg18)}</td><td class="n">${x.best?.score ?? "–"}</td><td class="n">${fmt(x.over, 2)}</td><td class="n">${x.good || ""}</td><td class="n">${pct(x.a.fir, x.a.firN)}</td><td class="n">${pct(x.a.gir, x.a.girN)}</td></tr>`).join(""))}`, true);
 
     // Records
-    const recs = records(rounds), recTable = recs.length ? table(["Record", ["&nbsp;"], "Where", "Date"], recs.map(x => roundRow(x.r, `<td>${x.name}${x.note ? `<span class="muted xs-no"> · ${x.note}</span>` : ""}</td><td class="n"><b>${x.value}</b></td><td class="one">${esc(x.r.course)}</td>${day(x.r.date)}`)).join(""), "nosort recs") : `<p class="muted">Nothing yet.</p>`;
+    const recs = records(rounds), recTable = recs.length ? table(["Record", ["&nbsp;"], "Where", "Date"], recs.map(x => (x.all?.length > 1 ? c => roundRow(x.r, c).replace("<tr ", `<tr data-run="${x.all.map(rid).join(" ")}" `) : c => roundRow(x.r, c))(`<td>${x.name}${x.note ? `<span class="muted xs-no"> · ${x.note}</span>` : ""}</td><td class="n"><b>${x.value}</b></td><td class="one">${x.all?.length > 1 ? `from <span class="xs-no">${fmtDate(x.all[0].date)}</span><span class="xs-in">${x.all[0].date.split("-").map(Number).slice(1).join("/")}/${x.all[0].date.slice(2, 4)}</span>` : esc(x.r.course)}</td>${day(x.r.date)}`)).join(""), "nosort recs") : `<p class="muted">Nothing yet.</p>`;
     const personal = section("records", "Personal records", s.best ? `Lowest 18: ${s.best.score}` : recs[0] ? `${recs[0].name}: ${recs[0].value}` : "", `<p class="explain">Tap a record to see that scorecard.</p>${recTable}`, true);
 
     // Strengths and weaknesses against the group

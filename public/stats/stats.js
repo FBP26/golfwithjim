@@ -2,7 +2,7 @@ import { rememberCourse, loadData, cachedData, expand, resultName, RESULTS, toPa
 import { esriTile, wantsSummer, choosePhotos, photoDates, summerSet, nativeZoom } from "./photos.js?v=20261229f";
 import { drawHolePicture } from "./hole-pic.js?v=20261229c";
 import { withPublished } from "./hole-lines.js?v=20261229p";
-import { makeGolferViews } from "./golfer.js?v=20261229zc";
+import { makeGolferViews } from "./golfer.js?v=20261229zd";
 
 const $ = s => document.querySelector(s);
 const COLORS = { eagle: "var(--eagle)", birdie: "var(--birdie)", par: "#7f9c8a", bogey: "#e9b679", double: "var(--double)", triple: "var(--triple)" };
@@ -304,9 +304,12 @@ document.addEventListener("click", e => {
   const li = e.target.closest("li[data-round]"); if (li) { openLine(li); return; }
   const row = e.target.closest("tr[data-round]"); if (!row) return;
   if (row.nextElementSibling?.classList.contains("expand")) { row.nextElementSibling.remove(); return; }
-  const r = cardById.get(row.dataset.round) || D.rounds.find(x => x.id === row.dataset.round);
+  const card = id => cardById.get(id) || D.rounds.find(x => x.id === id), wide = `style="max-width:${(row.closest(".scroll")?.clientWidth || row.offsetWidth) - 16}px"`;
+  // A record made of several rounds in a row opens all of them, newest first.
+  if (row.dataset.run) { row.insertAdjacentHTML("afterend", `<tr class="expand"><td colspan="20"><div class="xp runs" ${wide}>${row.dataset.run.split(" ").reverse().map(id => scorecard(card(id))).join("")}</div></td></tr>`); return; }
+  const r = card(row.dataset.round);
   const at = Number(row.dataset.hole) || 0;
-  row.insertAdjacentHTML("afterend", `<tr class="expand"><td colspan="20"><div class="xp" style="max-width:${(row.closest(".scroll")?.clientWidth || row.offsetWidth) - 16}px">${scorecard(r, at, at || row.closest(".recs") ? "score" : "tees")}${roundStrip(r, at)}</div></td></tr>`);
+  row.insertAdjacentHTML("afterend", `<tr class="expand"><td colspan="20"><div class="xp" ${wide}>${scorecard(r, at, at || row.closest(".recs") ? "score" : "tees")}${roundStrip(r, at)}</div></td></tr>`);
 });
 
 function courseView() {

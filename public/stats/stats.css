@@ -318,3 +318,5 @@ a.bar:hover > span:first-child { text-decoration: underline; }
 /* every shot of the day, each with its hole */
 .shots { margin: 8px 0; } .shots > small { display: block; } .shotgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px 12px; margin-top: 6px; }
 .shotgrid .shot { margin: 0; line-height: 1.25; } .shotgrid .shot .hphoto.mini { width: 40px; flex: none; } .shotgrid .shot small { display: block; font-size: 12.5px; }
+.runs > div + div { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line2); }
+@media (min-width: 701px) { .runs { display: grid; grid-template-columns: repeat(auto-fill, minmax(385px, 1fr)); gap: 16px 24px; align-items: start; } .runs > div + div { margin: 0; padding: 0; border: 0; } .runs > div { white-space: normal; } }
