@@ -1,6 +1,6 @@
 import { loadData, cachedData, expand, resultName, RESULTS, toPar, esc, fmtDate } from "./golf-data.js?v=20261229p";
 import { esriTile, wantsSummer, choosePhotos, photoDates, summerSet, nativeZoom } from "./photos.js?v=20261229f";
-import { drawHolePicture } from "./hole-pic.js?v=20261229b";
+import { drawHolePicture } from "./hole-pic.js?v=20261229c";
 import { withPublished } from "./hole-lines.js?v=20261229p";
 import { makeGolferViews } from "./golfer.js?v=20261229v";
 

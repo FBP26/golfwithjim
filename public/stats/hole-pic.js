@@ -17,7 +17,10 @@ export function drawHolePicture(el, { line: traced, par, yards = 0, rows = [], d
   el.innerHTML = `<div class="hp-map"></div><div class="mapphoto" role="group" aria-label="Photo">${dates.summer && dates.other ? one(dates.summer, 1) + one(dates.other, 0) : dates.other ? `<span>Photo: ${dates.other.when}</span>` : ""}</div>
     ${rows.length ? `<div class="mapyards"><table>${rows.map(([t, y]) => `<tr${teeStyle(t)}><th scope="row">${esc(t)}</th><td>${esc(y)}</td></tr>`).join("")}</table></div>` : ""}<span class="hp-credit">${summer ? "USDA" : "© Esri"} · © OpenStreetMap</span>`;
   const map = el.querySelector(".hp-map"), sw = el.querySelector(".mapphoto"), box = el.querySelector(".mapyards");
-  const rect = e => [e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight], buttons = sw.offsetWidth ? rect(sw) : null, credit = rect(el.querySelector(".hp-credit"));
+  const rect = e => [e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight], credit = rect(el.querySelector(".hp-credit"));
+  // keep clear of the photo switch, and of the close button where it sits on the picture (phones)
+  const stay = sw.offsetWidth ? [rect(sw)] : [], shut = el.closest(".hp-box")?.querySelector(".hp-x");
+  if (shut) { const p = el.getBoundingClientRect(), c = shut.getBoundingClientRect(), r = [c.left - p.left, c.top - p.top, c.right - p.left, c.bottom - p.top]; if (hits(r, [0, 0, W, H])) stay.push(r); }
 
   // the hole on flat ground, in yards from the tee, turned so the green is straight up
   const { line, drive, turns } = driveMark(traced, par), o = line[0], kx = 111320 * Math.cos(o[0] * R) * YD, ky = 110540 * YD;
@@ -41,10 +44,10 @@ export function drawHolePicture(el, { line: traced, par, yards = 0, rows = [], d
   for (let y = low - 14; y > 8; y -= 16) spots.push([8, y], [W - bw - 8, y]);
   const fits = (spot, k, dx, dy, strict) => {
     const s = full * k, at = p => [(p[0] - mu) * s + W / 2 + dx, (p[1] - mv) * s + H / 2 + dy], b = spot && [spot[0], spot[1], spot[0] + bw, spot[1] + bh], gap = Math.max(8, Math.min(22, s * 16));
-    if (b && (hits(b, credit, 2) || (buttons && hits(b, buttons, 6)))) return null;
-    for (const p of dots) { const [x, y] = at(p); if (x < 12 || x > W - 12 || y < 14 || y > H - 14) return null; if (b && hits([x, y, x, y], b, gap)) return null; if (buttons && hits([x, y, x, y], buttons, 8)) return null; }
+    if (b && (hits(b, credit, 2) || stay.some(r => hits(b, r, 6)))) return null;
+    for (const p of dots) { const [x, y] = at(p); if (x < 12 || x > W - 12 || y < 14 || y > H - 14) return null; if (b && hits([x, y, x, y], b, gap)) return null; if (stay.some(r => hits([x, y, x, y], r, 8))) return null; }
     const tags = []; for (const m of marks) { const [x, y] = at(m.at); let t = tagAt(m, x, y); if (m.kind === "drive" && t[0] < 4) t = tagAt(m, x, y, true); tags.push(t); }
-    if (strict && tags.some((t, i) => t[0] < 3 || t[2] > W - 3 || (b && hits(t, b, 3)) || (buttons && hits(t, buttons, 3)) || tags.some((z, j) => j > i && hits(t, z)))) return null;
+    if (strict && tags.some((t, i) => t[0] < 3 || t[2] > W - 3 || (b && hits(t, b, 3)) || stay.some(r => hits(t, r, 3)) || tags.some((z, j) => j > i && hits(t, z)))) return null;
     return { s, dx, dy, spot, tags, at };
   };
   const search = (list, least, strict) => {

@@ -125,11 +125,12 @@ td.ph { width: 48px; padding-top: 3px; padding-bottom: 3px; }
 .shot .hphoto.mini { width: 48px; }
 
 /* hole pop-up */
-#holepop { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; }
+/* clear of the status bar, camera cutout and home bar */
+#holepop { --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; box-sizing: border-box; padding: calc(12px + var(--st)) calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl)); }
 #holepop[hidden] { display: none; }
 body.hp-open { overflow: hidden; }
 .hp-back { position: absolute; inset: 0; background: rgba(0,0,0,.72); }
-.hp-box { position: relative; display: flex; gap: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; width: min(980px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; }
+.hp-box { position: relative; display: flex; gap: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-sizing: border-box; width: min(980px, 100%); max-height: calc(100vh - 24px - var(--st) - var(--sb)); max-height: calc(100dvh - 24px - var(--st) - var(--sb)); overflow: auto; }
 .hp-pic { flex: 0 0 auto; width: min(420px, 42vw); }
 .hphoto.big { width: 100%; aspect-ratio: auto; height: min(78vh, 640px); border-radius: 10px; }
 .hp-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -138,7 +139,7 @@ body.hp-open { overflow: hidden; }
 .hp-x { background: none; border: 0; color: var(--ink); font-size: 30px; line-height: 1; cursor: pointer; padding: 0 4px; }
 .hp-side h3, .hp-side h4 { margin: 6px 0 0; }
 .kp3 { display: flex; gap: 18px; flex-wrap: wrap; } .kp3 div { display: flex; flex-direction: column; } .kp3 b { font-size: 22px; } .kp3 span { color: var(--muted); font-size: 12px; }
-.ht-bar.big { height: 12px; border-radius: 6px; }
+.ht-bar.big { height: 12px; border-radius: 6px; flex: none; }
 .hp-counts { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; } .hp-counts i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 .hp-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; }
 @media (max-width: 700px) { .hp-box { flex-direction: column; } .hp-pic { width: 100%; } .hphoto.big { height: 52vh; } }
@@ -271,3 +272,8 @@ table.data > thead th { z-index: 2; }
 @media (max-width: 700px) { .sb-row { grid-template-columns: 1fr auto; gap: 3px 10px; margin: 10px 0; } .sb-row .sb { grid-column: 1 / -1; grid-row: 2; } }
 .sb[data-tip] { cursor: pointer; } .sb-row .n b { color: var(--ink); }
 .sb-tip { display: grid; grid-template-columns: auto 1fr auto auto; gap: 5px 12px; align-items: center; max-width: 260px; margin-top: 6px; } .sb-tip i { width: 12px; height: 12px; border-radius: 3px; } .sb-tip b, .sb-tip b + span { text-align: right; font-variant-numeric: tabular-nums; }
+/* phone: the pop-up starts at the top, and its close button stays in the corner while you scroll */
+@media (max-width: 700px) {
+  #holepop { place-items: start center; }
+  .hp-x { position: fixed; z-index: 5; top: calc(37px + var(--st)); right: calc(37px + var(--sr)); width: 44px; height: 44px; padding: 0; border-radius: 50%; background: rgba(8, 18, 13, .82); color: #fff; font-size: 26px; }
+}

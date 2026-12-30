@@ -3,7 +3,7 @@
 // Hole outlines come from OpenStreetMap (saved as holes/<course>.json); imagery from Esri World Imagery.
 import { loadData, cachedData, expand, esc, toPar, fmtDate, resultName, RESULTS } from "./golf-data.js?v=20261229q";
 import { slugOf as slug, esriTile, wantsSummer, choosePhotos, photoDates, summerSet, summerLayers, nativeZoom } from "./photos.js?v=20261229f";
-import { teeStyle } from "./hole-pic.js?v=20261229b";
+import { teeStyle } from "./hole-pic.js?v=20261229c";
 import { driveMark } from "./drive.js?v=20261229q";
 import { publishedLines, withLines, withPublished, isPublished, publishLine } from "./hole-lines.js?v=20261229p";
 
