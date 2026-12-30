@@ -301,3 +301,4 @@ table.data > thead th { z-index: 2; }
   table.data.fit > tbody > tr:not(.expand) > td.d { white-space: nowrap; }
 }
 @media (max-width: 700px) { table.data.fit.recs > tbody > tr:not(.expand) > td:first-child { white-space: nowrap; } table.data.fit.recs > tbody > tr:not(.expand) > td.one { width: 100%; } }
+@media (max-width: 700px) { table.data.fit.bestholes td .muted { font-size: 11.5px; letter-spacing: -.01em; white-space: nowrap; } }

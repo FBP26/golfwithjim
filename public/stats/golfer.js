@@ -130,12 +130,15 @@ export function makeGolferViews(H) {
     const great = holes.filter(h => h.diff < 0).sort((x, z) => x.diff - z.diff || z.round.date.localeCompare(x.round.date)), lastOne = great.toSorted((x, z) => z.round.date.localeCompare(x.round.date))[0];
     const birdies = section("birdies", "Every birdie and eagle", great.length ? `${plural(great.length, "hole")}, latest ${fmtDate(lastOne.round.date)}` : "None yet in this stretch", great.length ? table([" ", "Result", "Course", ["Hole"], ["Par"], ["~Yds"], "Date"], great.slice(0, 300).map(h => `<tr class="clickable" data-round="${h.round.id}" data-hole="${h.hole}"><td class="ph">${holePh(h.round.course, h.hole, "mini")}</td><td><span class="pill r-${resultName(h.diff)}">${h.score === 1 ? "ace" : resultName(h.diff)}</span></td><td>${esc(h.round.course)}${xs(h.yards ? `${h.yards} yds` : "")}</td><td class="n">${h.hole}</td><td class="n">${h.par}</td><td class="n xs-no">${h.yards || ""}</td>${day(h.round.date)}</tr>`).join("")) + (great.length > 300 ? `<p class="muted">Showing 300 of ${great.length}.</p>` : "") : `<p class="muted">Keep swinging.</p>`);
 
-    // Partners, with who beat whom on days both played a full 18
-    const pals = new Map(); for (const r of rounds) for (const x of partnersOf(r)) { if (!pals.has(x.player)) pals.set(x.player, { days: new Set(), w: 0, l: 0, t: 0 }); pals.get(x.player).days.add(r.date); }
-    const theirs = new Map(); for (const g of group) for (const r of g.full) theirs.set(`${g.p}|${r.date}|${complexOf(r.course)}|${r.roundNumber}`, r.score);
-    for (const r of full) for (const [n, v] of pals) { const t = theirs.get(`${n}|${r.date}|${complexOf(r.course)}|${r.roundNumber}`); if (t == null) continue; if (r.score < t) v.w++; else if (r.score > t) v.l++; else v.t++; }
+    // Partners. Each day together is one result: fewer strokes over the holes both played that day, so the results add up to the days
+    // even when somebody plays 9, leaves early or goes around again.
+    const pals = new Map(), shots = rs => { const m = new Map(); for (const r of rs.toSorted((a, b) => a.roundNumber - b.roundNumber)) for (const h of r.holes) { const k = `${r.course}|${h.hole}`; if (!m.has(k)) m.set(k, []); m.get(k).push(h.score); } return m; };
+    for (const [, mine] of Map.groupBy(rounds, outingKey)) { const my = shots(mine);
+      for (const [n, rs] of Map.groupBy(partnersOf(mine[0]), r => r.player)) { if (!pals.has(n)) pals.set(n, { days: new Map(), w: 0, l: 0, t: 0 });
+        const day = pals.get(n).days, sum = day.get(mine[0].date) || [0, 0]; for (const [k, v] of shots(rs)) for (let q = 0; q < Math.min(v.length, my.get(k)?.length || 0); q++) { sum[0] += my.get(k)[q] - v[q]; sum[1]++; } day.set(mine[0].date, sum); } }
+    for (const v of pals.values()) for (const [d, held] of v.days.values()) if (held) v[d < 0 ? "w" : d > 0 ? "l" : "t"]++;
     const mates = [...pals].sort((x, z) => z[1].days.size - x[1].days.size);
-    const partners = section("partners", "Playing partners", mates.length ? `Most often with ${esc(mates[0][0])} (${plural(mates[0][1].days.size, "day")})` : "", `<p class="explain">Your record is who shot the lower 18-hole score on days you both played a full round. No strokes given.</p>${table(["Golfer", ["Days"], ["You won"], ["They won"], ["Tied"]], mates.slice(0, 60).map(([n, v]) => `<tr><td>${who(n)}</td><td class="n">${v.days.size}</td><td class="n">${v.w}</td><td class="n">${v.l}</td><td class="n">${v.t}</td></tr>`).join(""))}`);
+    const partners = section("partners", "Playing partners", mates.length ? `Most often with ${esc(mates[0][0])} (${plural(mates[0][1].days.size, "day")})` : "", `<p class="explain">One result per day: whoever took fewer strokes over the holes you both played. No strokes given.</p>${table(["Golfer", ["Days"], ["You won"], ["They won"], ["Tied"]], mates.slice(0, 60).map(([n, v]) => `<tr><td>${who(n)}</td><td class="n">${v.days.size}</td><td class="n">${v.w}</td><td class="n">${v.l}</td><td class="n">${v.t}</td></tr>`).join(""))}`);
 
     // Every round
     const cards = cardsOf(rounds).sort((x, z) => z.date.localeCompare(x.date) || z.roundNumber - x.roundNumber);

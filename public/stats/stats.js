@@ -2,7 +2,7 @@ import { rememberCourse, loadData, cachedData, expand, resultName, RESULTS, toPa
 import { esriTile, wantsSummer, choosePhotos, photoDates, summerSet, nativeZoom } from "./photos.js?v=20261229f";
 import { drawHolePicture } from "./hole-pic.js?v=20261229c";
 import { withPublished } from "./hole-lines.js?v=20261229p";
-import { makeGolferViews } from "./golfer.js?v=20261229x";
+import { makeGolferViews } from "./golfer.js?v=20261229y";
 
 const $ = s => document.querySelector(s);
 const COLORS = { eagle: "var(--eagle)", birdie: "var(--birdie)", par: "#7f9c8a", bogey: "#e9b679", double: "var(--double)", triple: "var(--triple)" };
@@ -69,7 +69,9 @@ function accuracy(holes) {
   return { fir: fh.filter(h => h.fir).length, firN: fh.length, gir: gh.filter(h => h.green !== "miss").length, sgir: gh.filter(h => h.green === "sgir").length, girN: gh.length };
 }
 // `at` is the hole someone opened the card from (a birdie, an eagle): it gets a bright outline.
-function scorecard(r, at = 0) {
+// Opened under a row in a list (`row`), it doesn't repeat what the row says: "tees" adds only the tees, "score" the round's score too.
+function scorecard(r, at = 0, row = "") {
+  if (r.pieces && row) return r.pieces.map((p, i) => scorecard({ ...p, pieces: undefined }, at, i === r.pieces.length - 1 ? "last" : "part")).join("");
   if (r.pieces) return `<div><b>${fmtDate(r.date)}</b> · ${esc(r.player)} · ${r.score} (${toPar(r.score - r.par)}) over ${r.pieces.length} parts</div>` + r.pieces.map(p => scorecard({ ...p, pieces: undefined }, at)).join("");
   const cells = (hs, f) => hs.map(f).join("");
   const front = r.holes.filter(h => h.hole <= 9), back = r.holes.filter(h => h.hole >= 10);
@@ -79,7 +81,10 @@ function scorecard(r, at = 0) {
     <tr><th>Par</th>${cells(hs, h => `<td>${h.par}</td>`)}<td>${sum(hs, "par")}</td></tr>
     <tr><th>${esc(r.player)}</th>${cells(hs, h => `<td class="r-${resultName(h.diff)}${h.hole === at ? " at" : ""}" title="${h.condition ? esc(h.condition) : ""}">${h.score}${h.condition ? "*" : ""}</td>`)}<td><b>${sum(hs, "score")}</b></td></tr>
     ${hs.some(h => h.fir != null || h.green != null) ? `<tr><th>F/G</th>${cells(hs, h => `<td>${mark(h)}</td>`)}<td></td></tr>` : ""}` : "";
-  return `<div><b>${fmtDate(r.date)}</b> · ${esc(r.course)} · ${esc(r.tees)} · ${r.score} (${toPar(r.score - r.par)})${r.count < 18 ? ` · ${r.count} holes` : ""}<table class="scorecard">${block(front)}${block(back)}</table>${partnersLine(r)}</div>`;
+  const grid = `<table class="scorecard">${block(front)}${block(back)}</table>`;
+  if (row === "part" || row === "last") return `<div><b>${esc(r.course)}</b> · ${esc(r.tees)} · ${r.score} (${toPar(r.score - r.par)})${grid}${row === "last" ? partnersLine(r) : ""}</div>`;
+  if (row) return `<div>${grid}<div class="muted">${row === "score" ? `<b>${r.score} (${toPar(r.score - r.par)})</b> · ` : ""}${esc(r.tees)} tees</div>${partnersLine(r)}</div>`;
+  return `<div><b>${fmtDate(r.date)}</b> · ${esc(r.course)} · ${esc(r.tees)} · ${r.score} (${toPar(r.score - r.par)})${r.count < 18 ? ` · ${r.count} holes` : ""}${grid}${partnersLine(r)}</div>`;
 }
 const outingKey = r => `${r.date}|${complexOf(r.course)}`;
 let outings = null;
@@ -263,10 +268,10 @@ function bestHolesFor(holes, limit = 100) {
     return { course, hole: Number(n), hs, c, pts: c.birdie + 3 * c.eagle, par: last.par, yards: last.yards || 0, hcp: last.handicap || 99 }; });
   rows.sort((a, b) => (b.c.eagle + b.c.birdie) - (a.c.eagle + a.c.birdie) || b.c.eagle - a.c.eagle || b.c.par - a.c.par || b.c.bogey - a.c.bogey || b.c.double - a.c.double || a.hcp - b.hcp || b.yards - a.yards);
   if (!rows.length) return `<p class="muted">No holes for these filters.</p>`;
-  return `<div class="scroll"><table class="data fit bestholes"><thead><tr><th></th><th>Hole</th><th class="n">Eagle</th><th class="n">Birdie</th><th class="n">Par</th><th class="n">Bogey</th><th class="n">Double<wbr>+</th><th class="n">Played</th></tr></thead><tbody>${rows.slice(0, limit).map(r => `<tr>
+  return `<div class="scroll"><table class="data fit bestholes"><thead><tr><th></th><th>Hole</th><th class="n">Birdie+</th><th class="n">Par</th><th class="n">Bogey</th><th class="n">Double+</th><th class="n">Played</th></tr></thead><tbody>${rows.slice(0, limit).map(r => `<tr>
     <td class="ph"><a href="${tourLink(r.course, r.hole)}">${holePh(r.course, r.hole, "mini")}</a></td>
     <td><b>${esc(r.course)} #${r.hole}</b><br><span class="muted">par ${r.par}${r.yards ? ` · ${r.yards}` : ""}${r.hcp < 99 ? ` · hcp ${r.hcp}` : ""}</span></td>
-    <td class="n">${r.c.eagle || ""}</td><td class="n">${r.c.birdie || ""}</td><td class="n">${r.c.par || ""}</td><td class="n">${r.c.bogey || ""}</td><td class="n">${(r.c.double + r.c.triple) || ""}</td><td class="n">${r.hs.length}</td></tr>`).join("")}</tbody></table></div>`;
+    <td class="n">${(r.c.eagle + r.c.birdie) || ""}</td><td class="n">${r.c.par || ""}</td><td class="n">${r.c.bogey || ""}</td><td class="n">${(r.c.double + r.c.triple) || ""}</td><td class="n">${r.hs.length}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function mostBirdied(holes) {
   const m = new Map(); for (const h of holes.filter(h => h.diff < 0)) { const k = `${h.round.course}|${h.hole}`; m.set(k, (m.get(k) || 0) + 1); }
@@ -290,7 +295,7 @@ document.addEventListener("click", e => {
   if (row.nextElementSibling?.classList.contains("expand")) { row.nextElementSibling.remove(); return; }
   const r = cardById.get(row.dataset.round) || D.rounds.find(x => x.id === row.dataset.round);
   const at = Number(row.dataset.hole) || 0;
-  row.insertAdjacentHTML("afterend", `<tr class="expand"><td colspan="20"><div class="xp" style="max-width:${(row.closest(".scroll")?.clientWidth || row.offsetWidth) - 16}px">${scorecard(r, at)}${roundStrip(r, at)}</div></td></tr>`);
+  row.insertAdjacentHTML("afterend", `<tr class="expand"><td colspan="20"><div class="xp" style="max-width:${(row.closest(".scroll")?.clientWidth || row.offsetWidth) - 16}px">${scorecard(r, at, at || row.closest(".recs") ? "score" : "tees")}${roundStrip(r, at)}</div></td></tr>`);
 });
 
 function courseView() {
