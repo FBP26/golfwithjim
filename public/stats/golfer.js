@@ -33,26 +33,44 @@ export function makeGolferViews(H) {
   function nines(rounds) { return rounds.flatMap(r => [[1, 9, "front nine"], [10, 18, "back nine"]].map(([a, b, side]) => { const hs = r.holes.filter(h => h.hole >= a && h.hole <= b); return hs.length === 9 ? { r, side, score: hs.reduce((t, h) => t + h.score, 0), par: hs.reduce((t, h) => t + h.par, 0) } : null; }).filter(Boolean)); }
   function run(r, ok) { let best = 0, cur = 0; for (const h of r.holes) { cur = ok(h) ? cur + 1 : 0; if (cur > best) best = cur; } return best; }
   const top = (list, val, low) => list.reduce((b, x) => { const v = val(x); if (!Number.isFinite(v)) return b; return !b || (low ? v < b.v : v > b.v) || (v === b.v && (x.r || x).date > (b.x.r || b.x).date) ? { v, x } : b; }, null);
+  // Personal records, in three groups. `all` is every round behind a record made of more than one; `where` replaces the course name.
   function records(rounds) {
-    const cards = cardsOf(rounds), full = cards.filter(c => c.full), out = [];
-    const add = (name, value, r, note = "", all = null) => out.push({ name, value, r, note, all });
+    const cards = cardsOf(rounds).toSorted((a, b) => a.date.localeCompare(b.date) || a.roundNumber - b.roundNumber), full = cards.filter(c => c.full), out = [];
+    let group = ""; const add = (name, value, r, note = "", all = null, where = "") => out.push({ group, name, value, r, note, all, where });
+    const over = r => r.score - r.par, count = ok => r => r.holes.filter(ok).length, drives = r => r.holes.filter(h => h.par > 3), hitGreen = h => Boolean(h.green) && h.green !== "miss";
+    const other = (list, v, same) => list.some(x => over(x) === v && !same(x)) ? list.filter(x => !same(x)) : list; // on a tie, show a round that isn't already listed above
+    const inARow = (list, ok) => { let cur = [], best = []; for (const r of list) { cur = ok(r) ? [...cur, r] : []; if (cur.length && cur.length >= best.length) best = cur; } return best; };
+
+    group = "Low scores";
     const best = full.reduce((b, r) => !b || byBest(r, b) < 0 ? r : b, null); if (best) add("Lowest 18", best.score, best, `par ${best.par}`);
-    const over = r => r.score - r.par, other = (list, v, same) => list.some(x => over(x) === v && !same(x)) ? list.filter(x => !same(x)) : list; // on a tie, show a round that isn't already listed above
     const vs = full.length ? top(other(full, Math.min(...full.map(over)), r => r === best), over, true) : null; if (vs) add("Best vs par", toPar(vs.v), vs.x, `${vs.x.score} on a par ${vs.x.par}`);
     const halves = nines(rounds), nine = top(halves, x => x.score, true); if (nine) add("Lowest nine", nine.v, nine.x.r, `${nine.x.side}, par ${nine.x.par}`);
     const nineVs = halves.length ? top(other(halves, Math.min(...halves.map(over)), x => x === nine.x), over, true) : null; if (nineVs) add("Best nine vs par", toPar(nineVs.v), nineVs.x.r, `${nineVs.x.side}, ${nineVs.x.score} on a par ${nineVs.x.par}`);
-    const birds = top(cards, r => r.holes.filter(h => h.diff < 0).length); if (birds?.v) add("Most birdies", birds.v, birds.x);
-    const pars = top(cards, r => r.holes.filter(h => h.diff <= 0).length); if (pars?.v) add("Most pars or better", pars.v, pars.x);
-    const hot = top(cards, r => run(r, h => h.diff < 0)); if (hot?.v) add("Birdie-or-better run", hot.v, hot.x);
-    // rounds in a row with a birdie or better in each: every round counts, nines too
-    let row = [], birdRow = []; for (const r of cards.toSorted((a, b) => a.date.localeCompare(b.date) || a.roundNumber - b.roundNumber)) { row = r.holes.some(h => h.diff < 0) ? [...row, r] : []; if (row.length && row.length >= birdRow.length) birdRow = row; }
-    if (birdRow.length) add("Birdie rounds in a row", birdRow.length, birdRow.at(-1), "at least one in each", birdRow);
-    const streak = top(cards, r => run(r, h => h.diff <= 0)); if (streak?.v > 1) add("Par-or-better run", streak.v, streak.x);
-    const clean = top(cards, r => run(r, h => h.diff <= 1)); if (clean?.v > 1) add("Bogey-or-better run", clean.v, clean.x);
-    const drives = r => r.holes.filter(h => h.par > 3), fairways = top(full.filter(r => drives(r).filter(h => h.fir != null).length >= drives(r).length - 1), r => drives(r).filter(h => h.fir).length); if (fairways?.v) add("Most fairways hit", fairways.v, fairways.x, `of ${drives(fairways.x).length}`);
-    const greens = top(full.filter(r => r.holes.filter(h => h.green != null).length >= 17), r => r.holes.filter(h => h.green && h.green !== "miss").length); if (greens?.v) add("Most greens hit", greens.v, greens.x);
+    let five = null; for (let i = 5; i <= full.length; i++) { const five5 = full.slice(i - 5, i), v = avg(five5.map(r => r.score)); if (!five || v <= five.v) five = { v, all: five5 }; }
+    if (five) add("Best 5-round average", fmt(five.v), five.all.at(-1), "18-hole rounds in a row", five.all);
+
+    group = "In one round";
+    const birds = top(cards, count(h => h.diff < 0)); if (birds?.v) add("Most birdies", birds.v, birds.x);
+    const pars = top(cards, count(h => h.diff <= 0)); if (pars?.v) add("Most pars or better", pars.v, pars.x);
+    const bad = top(full, count(h => h.diff >= 2), true); if (bad) add("Fewest doubles+", bad.v, bad.x, "doubles or worse in 18");
+    for (const [par, least] of [[3, 4], [5, 3]]) { const x = top(full.filter(r => count(h => h.par === par)(r) >= least), r => r.holes.reduce((s, h) => s + (h.par === par ? h.diff : 0), 0), true); if (x) add(`Best on par ${par}s`, x.v ? toPar(x.v) : "Even", x.x, `${count(h => h.par === par)(x.x)} holes`); }
+    const half = (r, a, b) => { const hs = r.holes.filter(h => h.hole >= a && h.hole <= b); return hs.length === 9 ? { d: hs.reduce((s, h) => s + h.diff, 0), s: hs.reduce((s, h) => s + h.score, 0) } : null; };
+    const jump = top(full.filter(r => !r.pieces && half(r, 1, 9) && half(r, 10, 18)), r => half(r, 1, 9).d - half(r, 10, 18).d); if (jump?.v > 0) add("Back nine better by", jump.v, jump.x, `${half(jump.x, 1, 9).s} then ${half(jump.x, 10, 18).s}`);
+    const fairways = top(full.filter(r => drives(r).filter(h => h.fir != null).length >= drives(r).length - 1), r => drives(r).filter(h => h.fir).length); if (fairways?.v) add("Most fairways hit", fairways.v, fairways.x, `of ${drives(fairways.x).length}`);
+    const greens = top(full.filter(r => count(h => h.green != null)(r) >= 17), count(hitGreen)); if (greens?.v) add("Most greens hit", greens.v, greens.x);
     // fairway and green both hit on the same hole, for par 4s and 5s
-    const pure = top(full.filter(r => drives(r).filter(h => h.fir != null && h.green != null).length >= drives(r).length - 1), r => drives(r).filter(h => h.fir && h.green && h.green !== "miss").length); if (pure?.v) add("Fairway + green hit", pure.v, pure.x, `on the same hole, of ${drives(pure.x).length}`);
+    const pure = top(full.filter(r => drives(r).filter(h => h.fir != null && h.green != null).length >= drives(r).length - 1), r => drives(r).filter(h => h.fir && hitGreen(h)).length); if (pure?.v) add("Fairway + green hit", pure.v, pure.x, `on the same hole, of ${drives(pure.x).length}`);
+
+    group = "Runs and big days";
+    const hot = top(cards, r => run(r, h => h.diff < 0)); if (hot?.v) add("Birdie-or-better run", hot.v, hot.x, "holes in a row");
+    const streak = top(cards, r => run(r, h => h.diff <= 0)); if (streak?.v > 1) add("Par-or-better run", streak.v, streak.x, "holes in a row");
+    const clean = top(cards, r => run(r, h => h.diff <= 1)); if (clean?.v > 1) add("Bogey-or-better run", clean.v, clean.x, "holes in a row");
+    // rounds in a row with a birdie or better in each: every round counts, nines too
+    const birdRow = inARow(cards, r => r.holes.some(h => h.diff < 0)); if (birdRow.length) add("Birdie rounds in a row", birdRow.length, birdRow.at(-1), "at least one in each", birdRow);
+    // the target is this golfer's own: their average, rounded up to the next 5
+    const target = full.length ? Math.ceil(avg(full.map(r => r.score)) / 5) * 5 : 0, under = inARow(full, r => r.score < target); if (under.length > 1) add(`Under ${target} in a row`, under.length, under.at(-1), "18-hole rounds", under);
+    const days = [...Map.groupBy(cards, r => r.date).values()].map(all => ({ all, date: all[0].date, n: all.reduce((s, r) => s + r.holes.length, 0) })), long = top(days, d => d.n);
+    if (long?.v > 18) add("Most holes in a day", long.v, long.x.all.at(-1), "", long.x.all, [...new Set(long.x.all.map(r => r.course))].join(" + "));
     return out;
   }
   const roundRow = (r, cells) => `<tr class="clickable" data-round="${rid(r)}">${cells}</tr>`;
@@ -110,7 +128,7 @@ export function makeGolferViews(H) {
       <h3 class="subhead">Year by year</h3>${table(["Year", ["Rounds"], ["Avg 18"], ["Best 18"], ["Over/<wbr>hole"], ["Birdies+"], ["FIR"], ["GIR"]], perYear.map(x => `<tr><td>${x.rounds[0].year}</td><td class="n">${x.n}</td><td class="n">${fmt(x.avg18)}</td><td class="n">${x.best?.score ?? "–"}</td><td class="n">${fmt(x.over, 2)}</td><td class="n">${x.good || ""}</td><td class="n">${pct(x.a.fir, x.a.firN)}</td><td class="n">${pct(x.a.gir, x.a.girN)}</td></tr>`).join(""))}`, true);
 
     // Records
-    const recs = records(rounds), recTable = recs.length ? table(["Record", ["&nbsp;"], "Where", "Date"], recs.map(x => (x.all?.length > 1 ? c => roundRow(x.r, c).replace("<tr ", `<tr data-run="${x.all.map(rid).join(" ")}" `) : c => roundRow(x.r, c))(`<td>${x.name}${x.note ? `<span class="muted xs-no"> · ${x.note}</span>` : ""}</td><td class="n"><b>${x.value}</b></td><td class="one">${x.all?.length > 1 ? `from <span class="xs-no">${fmtDate(x.all[0].date)}</span><span class="xs-in">${x.all[0].date.split("-").map(Number).slice(1).join("/")}/${x.all[0].date.slice(2, 4)}</span>` : esc(x.r.course)}</td>${day(x.r.date)}`)).join(""), "nosort recs") : `<p class="muted">Nothing yet.</p>`;
+    const recs = records(rounds), recTable = recs.length ? table(["Record", ["&nbsp;"], "Where", "Date"], recs.map((x, i) => (x.group === recs[i - 1]?.group ? "" : `<tr class="grp"><th colspan="4" scope="colgroup">${x.group}</th></tr>`) + (x.all?.length > 1 ? c => roundRow(x.r, c).replace("<tr ", `<tr data-run="${x.all.map(rid).join(" ")}" `) : c => roundRow(x.r, c))(`<td>${x.name}${x.note ? `<span class="muted xs-no"> · ${x.note}</span>` : ""}</td><td class="n"><b>${x.value}</b></td><td class="one">${x.where ? esc(x.where) : x.all?.length > 1 ? `from <span class="xs-no">${fmtDate(x.all[0].date)}</span><span class="xs-in">${x.all[0].date.split("-").map(Number).slice(1).join("/")}/${x.all[0].date.slice(2, 4)}</span>` : esc(x.r.course)}</td>${day(x.r.date)}`)).join(""), "nosort recs") : `<p class="muted">Nothing yet.</p>`;
     const personal = section("records", "Personal records", s.best ? `Lowest 18: ${s.best.score}` : recs[0] ? `${recs[0].name}: ${recs[0].value}` : "", `<p class="explain">Tap a record to see that scorecard.</p>${recTable}`, true);
 
     // Strengths and weaknesses against the group

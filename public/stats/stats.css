@@ -320,3 +320,7 @@ a.bar:hover > span:first-child { text-decoration: underline; }
 .shotgrid .shot { margin: 0; line-height: 1.25; } .shotgrid .shot .hphoto.mini { width: 40px; flex: none; } .shotgrid .shot small { display: block; font-size: 12.5px; }
 .runs > div + div { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line2); }
 @media (min-width: 701px) { .runs { display: grid; grid-template-columns: repeat(auto-fill, minmax(385px, 1fr)); gap: 16px 24px; align-items: start; } .runs > div + div { margin: 0; padding: 0; border: 0; } .runs > div { white-space: normal; } }
+/* personal records: grouped, and the whole list shows without a scroll box of its own */
+table.data.recs tr.grp > th { position: static; text-align: left; padding: 14px 8px 5px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--brand2); background: none; }
+.scroll:has(> table.recs) { max-height: none; } .runs { max-height: 75vh; overflow-y: auto; }
+@media (max-width: 700px) { table.data.fit.recs tr.grp > th { padding: 14px 3px 5px; } }
