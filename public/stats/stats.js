@@ -1,4 +1,4 @@
-import { loadData, cachedData, expand, resultName, RESULTS, toPar, esc, fmtDate } from "./golf-data.js?v=20261229p";
+import { rememberCourse, loadData, cachedData, expand, resultName, RESULTS, toPar, esc, fmtDate } from "./golf-data.js?v=20261229r";
 import { esriTile, wantsSummer, choosePhotos, photoDates, summerSet, nativeZoom } from "./photos.js?v=20261229f";
 import { drawHolePicture } from "./hole-pic.js?v=20261229c";
 import { withPublished } from "./hole-lines.js?v=20261229p";
@@ -56,7 +56,7 @@ function fillFilters() {
   $("#f-course").innerHTML = opt("", "All courses", state.course) + [...complexes].sort((a, b) => a[0].localeCompare(b[0])).map(([c, set]) => set.size > 1 || !set.has(c) ? `<optgroup label="${esc(c)}">${opt(c, `${c} (all)`, state.course)}${[...set].sort().map(x => opt(x, x, state.course)).join("")}</optgroup>` : opt(c, c, state.course)).join("");
   $("#f-window").value = state.window;
 }
-for (const id of ["player", "year", "course", "window"]) document.addEventListener("change", e => { if (e.target.id === `f-${id}`) { state[id] = e.target.value; writeHash(); render(); } });
+for (const id of ["player", "year", "course", "window"]) document.addEventListener("change", e => { if (e.target.id === `f-${id}`) { state[id] = e.target.value; if (id === "course") rememberCourse(state.course); writeHash(); render(); } });
 
 // ---------- helpers ----------
 const avg = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN;
@@ -767,7 +767,7 @@ document.addEventListener("click", e => {
   const m = e.target.closest("[data-me]"); if (m) { showGolfer(m.dataset.me, !remembered()); return; }
   const k = e.target.closest("[data-why]"); if (k) { const w = $("#why"), on = k.getAttribute("aria-expanded") === "true"; document.querySelectorAll("[data-why]").forEach(x => x.setAttribute("aria-expanded", "false")); if (!on) { k.setAttribute("aria-expanded", "true"); w.innerHTML = JSON.parse(w.dataset.list)[k.dataset.why]; } else w.textContent = "Tap a number to see what it means and where you rank."; return; }
   const h = e.target.closest("[data-gohcp]"); if (h) { hcpWhose = h.dataset.gohcp; state.view = "handicaps"; writeHash(); render(); $("#hc-rounds")?.scrollIntoView({ block: "start" }); return; }
-  const c = e.target.closest("[data-mycourse]"); if (c) { state.player = state.me; state.course = c.dataset.mycourse; state.year = /^\d+$/.test(state.span) ? state.span : ""; state.window = state.span === "12m" ? "365" : ""; state.view = "course"; writeHash(); fillFilters(); render(); scrollTo({ top: 0 }); return; }
+  const c = e.target.closest("[data-mycourse]"); if (c) { state.player = state.me; state.course = c.dataset.mycourse; rememberCourse(state.course); state.year = /^\d+$/.test(state.span) ? state.span : ""; state.window = state.span === "12m" ? "365" : ""; state.view = "course"; writeHash(); fillFilters(); render(); scrollTo({ top: 0 }); return; }
   const a = e.target.closest("[data-secall]"); if (a) document.querySelectorAll("#view details.sec").forEach(d => { d.open = a.dataset.secall === "1"; });
 });
 document.addEventListener("toggle", e => { if (e.target.matches?.("details.sec")) { openSections.set(e.target.dataset.sec, e.target.open); if (e.target.open) applySorts(); } }, true);
@@ -817,7 +817,7 @@ function shell() {
   $(".view-tabs").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (b) go(b.dataset.view); });
   $("#more-tab").addEventListener("change", e => { if (e.target.value) go(e.target.value); });
 }
-addEventListener("hashchange", () => { readHash(); if (D) { fillFilters(); render(); } });
+addEventListener("hashchange", () => { const was = state.course; readHash(); if (state.course !== was) rememberCourse(state.course); if (D) { fillFilters(); render(); } });
 (async function start() {
   readHash(); shell();
   const cached = cachedData();

@@ -21,6 +21,11 @@ export async function loadData({ fresh = false } = {}) {
   }
 }
 
+// The course somebody last picked, on Stats or Hole preview, remembered on their device. Hole preview opens on it.
+const COURSE_KEY = "golfCourse.v1";
+export const lastCourse = () => { try { return localStorage.getItem(COURSE_KEY) || ""; } catch { return ""; } };
+export const rememberCourse = c => { try { if (c) localStorage.setItem(COURSE_KEY, c); } catch {} };
+
 const GREEN = ["miss", "gir", "sgir"];
 // Turns the compact arrays into friendly objects with per-round totals.
 export function expand(data) {

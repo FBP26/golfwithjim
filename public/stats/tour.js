@@ -1,7 +1,7 @@
 // Hole preview: walk a course hole by hole on satellite imagery (tee at the bottom, green at the top),
 // with distances to the green and how the group has played each hole.
 // Hole outlines come from OpenStreetMap (saved as holes/<course>.json); imagery from Esri World Imagery.
-import { loadData, cachedData, expand, esc, toPar, fmtDate, resultName, RESULTS } from "./golf-data.js?v=20261229q";
+import { loadData, cachedData, expand, esc, toPar, fmtDate, resultName, RESULTS, lastCourse, rememberCourse } from "./golf-data.js?v=20261229r";
 import { slugOf as slug, esriTile, wantsSummer, choosePhotos, photoDates, summerSet, summerLayers, nativeZoom } from "./photos.js?v=20261229f";
 import { teeStyle } from "./hole-pic.js?v=20261229c";
 import { driveMark } from "./drive.js?v=20261229q";
@@ -326,7 +326,7 @@ async function setNativeZoom(course, g) {
   const z = await nativeZoom(course, p[0], p[1]);
   if (tiles.options.maxNativeZoom !== z) { tiles.options.maxNativeZoom = z; tiles.redraw(); }
 }
-async function pickCourse(course) { state.course = course; trace = null; geo = await courseGeo(course); await showPhotos(course); render(); }
+async function pickCourse(course, chosen = true) { state.course = course; if (chosen) rememberCourse(course); trace = null; geo = await courseGeo(course); await showPhotos(course); render(); }
 // Summer or the live (mostly winter) photo, with a button to switch where a course has both.
 let summer = null, far = null;
 async function showPhotos(course) {
@@ -526,9 +526,13 @@ addEventListener("resize", () => { clearTimeout(window.__rt); window.__rt = setT
   const h = readHash();
   state.player = h.p; state.tees = h.t; state.hole = h.h;
   $("#t-player").innerHTML = `<option value="">Everyone</option>${people.map(p => `<option ${p === state.player ? "selected" : ""}>${esc(p)}</option>`).join("")}`;
-  const lastJim = D.rounds.filter(r => r.player === "Jim").reduce((m, r) => (!m || r.date > m.date ? r : m), null);
-  const start = courses.includes(h.c) ? h.c : lastJim && index.has(lastJim.course) ? lastJim.course : withMap[0] || courses[0];
+  // Open on the course in the link, else the last one picked on this device, else where this golfer (or Jim) last played.
+  // Stats can filter to a whole club ("Hollows"), so that opens on its first course with a map.
+  const last = lastCourse(), club = courses.filter(c => D.courseInfo.get(c)?.complex === last || c.startsWith(`${last} (`)), picked = !last ? "" : courses.includes(last) ? last : club.find(c => index.has(c)) || club[0] || "";
+  let who = "Jim"; try { who = localStorage.getItem("golfMe.v1") || who; } catch {}
+  const lastJim = D.rounds.filter(r => r.player === (D.rounds.some(x => x.player === who) ? who : "Jim")).reduce((m, r) => (!m || r.date > m.date ? r : m), null);
+  const linked = courses.includes(h.c), start = linked ? h.c : picked ? picked : lastJim && index.has(lastJim.course) ? lastJim.course : withMap[0] || courses[0];
   $("#t-course").value = start;
-  await pickCourse(start);
+  await pickCourse(start, linked); // a course the page chose by itself isn't remembered
   sendPending();
 })();
