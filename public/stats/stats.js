@@ -2,7 +2,7 @@ import { rememberCourse, loadData, cachedData, expand, resultName, RESULTS, toPa
 import { esriTile, wantsSummer, choosePhotos, photoDates, summerSet, nativeZoom } from "./photos.js?v=20261229f";
 import { drawHolePicture } from "./hole-pic.js?v=20261229c";
 import { withPublished } from "./hole-lines.js?v=20261229p";
-import { makeGolferViews } from "./golfer.js?v=20261229z";
+import { makeGolferViews } from "./golfer.js?v=20261229za";
 
 const $ = s => document.querySelector(s);
 const COLORS = { eagle: "var(--eagle)", birdie: "var(--birdie)", par: "#7f9c8a", bogey: "#e9b679", double: "var(--double)", triple: "var(--triple)" };

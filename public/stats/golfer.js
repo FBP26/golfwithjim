@@ -45,6 +45,7 @@ export function makeGolferViews(H) {
     const pars = top(cards, r => r.holes.filter(h => h.diff <= 0).length); if (pars?.v) add("Most pars or better", pars.v, pars.x);
     const streak = top(cards, r => run(r, h => h.diff <= 0)); if (streak?.v > 1) add("Par-or-better run", streak.v, streak.x);
     const clean = top(cards, r => run(r, h => h.diff <= 1)); if (clean?.v > 1) add("Bogey-or-better run", clean.v, clean.x);
+    const drives = r => r.holes.filter(h => h.par > 3), fairways = top(full.filter(r => drives(r).filter(h => h.fir != null).length >= drives(r).length - 1), r => drives(r).filter(h => h.fir).length); if (fairways?.v) add("Most fairways hit", fairways.v, fairways.x, `of ${drives(fairways.x).length}`);
     const greens = top(full.filter(r => r.holes.filter(h => h.green != null).length >= 17), r => r.holes.filter(h => h.green && h.green !== "miss").length); if (greens?.v) add("Most greens hit", greens.v, greens.x);
     return out;
   }
