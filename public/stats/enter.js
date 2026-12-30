@@ -1015,7 +1015,7 @@ $("#save").addEventListener("click", async () => {
   } finally { $("#save").disabled = false; }
 });
 
-// ---------- recently saved rounds, newest save first ----------
+// ---------- recent rounds, newest date played first; one saved in the last 10 minutes stays on top so you can see it went in ----------
 // The scores feed doesn't say when a round was saved. saved-times.json has the times up to Dec 28, 2026; saves made on this device are noted here.
 // Anything else typed in on the site (its id is a random "4" one, imported rounds have "5") was saved later on another device, so it goes on top without a time.
 const SAVED_KEY = "golfSavedTimes.v1", savedBefore = new Map();
@@ -1026,16 +1026,17 @@ function renderRecent() {
   const el = $("#recent"); if (!data || !savedBefore.size) { el.hidden = true; return; }
   const here = savedHere(), days = new Map();
   for (const r of data.rounds) {
-    if (r.id[14] !== "4") continue;
+    const typed = r.id[14] === "4"; // entered on this site; the rest came over from the old sheet, so there's no saved time
     const at = here[r.id] || r.savedAt || savedBefore.get(r.id) || "", k = `${r.date}|${r.course}`;
     if (!days.has(k)) days.set(k, { date: r.date, course: r.course, at: "", other: false, who: new Map() });
-    const d = days.get(k); if (at > d.at) d.at = at; if (!at) d.other = true;
+    const d = days.get(k); if (at > d.at) d.at = at; if (typed && !at) d.other = true;
     if (!d.who.has(r.player)) d.who.set(r.player, []); d.who.get(r.player).push(r);
   }
-  const list = [...days.values()].sort((a, b) => (b.other - a.other) || b.at.localeCompare(a.at) || b.date.localeCompare(a.date));
-  const when = d => { if (d.other || !d.at) return "saved on another device"; if (Date.now() - new Date(d.at) < 600000) return `<span class="just">✓ just saved</span>`; return `saved ${new Date(d.at).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`; };
+  const fresh = d => Boolean(d.at) && Date.now() - new Date(d.at) < 600000;
+  const list = [...days.values()].sort((a, b) => (fresh(b) - fresh(a)) || b.date.localeCompare(a.date) || b.at.localeCompare(a.at) || a.course.localeCompare(b.course));
+  const when = d => { if (d.other) return "saved on another device"; if (!d.at) return ""; if (fresh(d)) return `<span class="just">✓ just saved</span>`; return `saved ${new Date(d.at).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`; };
   const few = matchMedia("(max-width: 700px)").matches ? 1 : 3; // keep it short on phones
-  el.innerHTML = `<h2>Recently saved</h2><ul>${list.slice(0, recentAll ? 15 : few).map(d => `<li><div><b>${esc(d.course)}</b> · ${fmtDate(d.date)} <small>${when(d)}</small></div><div class="rs">${[...d.who].sort((a, b) => a[0].localeCompare(b[0])).map(([p, rs]) => `<span>${esc(p)} <b>${rs.sort((a, b) => a.roundNumber - b.roundNumber).map(r => r.score + (r.count < 18 ? `<i> (${r.count} holes)</i>` : "")).join(" + ")}</b></span>`).join("")}</div></li>`).join("")}</ul>${list.length > few ? `<button type="button" class="more-rounds" id="recent-more" aria-expanded="${recentAll}">${recentAll ? "Show fewer" : "Show more"}</button>` : ""}`;
+  el.innerHTML = `<h2>Recent rounds</h2><ul>${list.slice(0, recentAll ? 15 : few).map(d => `<li><div><b>${esc(d.course)}</b> · ${fmtDate(d.date)} <small>${when(d)}</small></div><div class="rs">${[...d.who].sort((a, b) => a[0].localeCompare(b[0])).map(([p, rs]) => `<span>${esc(p)} <b>${rs.sort((a, b) => a.roundNumber - b.roundNumber).map(r => r.score + (r.count < 18 ? `<i> (${r.count} holes)</i>` : "")).join(" + ")}</b></span>`).join("")}</div></li>`).join("")}</ul>${list.length > few ? `<button type="button" class="more-rounds" id="recent-more" aria-expanded="${recentAll}">${recentAll ? "Show fewer" : "Show more"}</button>` : ""}`;
   el.hidden = !list.length;
 }
 $("#recent").addEventListener("click", e => { if (e.target.id === "recent-more") { recentAll = !recentAll; renderRecent(); } });

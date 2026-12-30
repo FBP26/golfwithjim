@@ -299,3 +299,5 @@ details.ex textarea { width: 100%; border-radius: 8px; border: 1px solid var(--l
 .recent .more-rounds { font: inherit; font-size: 14px; font-weight: 700; color: var(--brand2); background: none; border: 0; padding: 8px 0 0; min-height: 36px; cursor: pointer; }
 .toast { bottom: calc(var(--save-h, 64px) + env(safe-area-inset-bottom, 0px) + 12px); pointer-events: none; } /* clear of Save and New round */
 @media (max-width: 700px) { .recent small { margin-left: 0; } }
+/* the "Drafts save on this device." note wraps instead of being cut off */
+#summary .muted { white-space: normal; line-height: 1.25; }
