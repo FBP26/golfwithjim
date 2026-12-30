@@ -293,3 +293,11 @@ table.data > thead th { z-index: 2; }
 @media (max-width: 700px) { table.data.fit.bestholes { font-size: 12.5px; } table.data.fit.bestholes > tbody > tr > td.ph { width: 28px; } table.data.fit.bestholes .hphoto.mini { width: 26px; } }
 @media (max-width: 380px) { table.data.fit > thead > tr > th { font-size: 9.5px; } table.data.fit > thead > tr > th, table.data.fit > tbody > tr:not(.expand) > td { padding-inline: 2px; } }
 @media (min-width: 701px) { .sec-b .scroll > div > .scorecard { font-size: 15px; } .sec-b .scroll > div > .scorecard td, .sec-b .scroll > div > .scorecard th { min-width: 46px; padding: 7px 8px; } }
+.xs-in { display: none; }
+@media (max-width: 700px) {
+  .xs-in { display: inline; } table.data.fit span.xs-no { display: none; }
+  /* one line per record: a long course name ends in … and the card shows it in full */
+  table.data.fit > tbody > tr:not(.expand) > td.one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 45%; }
+  table.data.fit > tbody > tr:not(.expand) > td.d { white-space: nowrap; }
+}
+@media (max-width: 700px) { table.data.fit.recs > tbody > tr:not(.expand) > td:first-child { white-space: nowrap; } table.data.fit.recs > tbody > tr:not(.expand) > td.one { width: 100%; } }

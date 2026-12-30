@@ -2,7 +2,7 @@ import { loadData, cachedData, expand, resultName, RESULTS, toPar, esc, fmtDate 
 import { esriTile, wantsSummer, choosePhotos, photoDates, summerSet, nativeZoom } from "./photos.js?v=20261229f";
 import { drawHolePicture } from "./hole-pic.js?v=20261229c";
 import { withPublished } from "./hole-lines.js?v=20261229p";
-import { makeGolferViews } from "./golfer.js?v=20261229w";
+import { makeGolferViews } from "./golfer.js?v=20261229x";
 
 const $ = s => document.querySelector(s);
 const COLORS = { eagle: "var(--eagle)", birdie: "var(--birdie)", par: "#7f9c8a", bogey: "#e9b679", double: "var(--double)", triple: "var(--triple)" };
@@ -785,6 +785,7 @@ function render() {
 const sorts = new Map(); // "view|card title|table #" -> { col, dir }
 const tableKey = t => { const c = t.closest(".card"); const all = [...(c || document).querySelectorAll("table.data")]; return `${state.view}|${c?.querySelector("h2")?.textContent || ""}|${all.indexOf(t)}`; };
 const cellVal = td => {
+  if (td?.dataset.v) return td.dataset.v;
   const t = (td?.textContent || "").trim();
   if (!t || t === "–" || t === "-" || /^needs/.test(t)) return null;
   const best = t.match(/^best (\d+) of (\d+)/); if (best) return +best[2] * 100 + +best[1];
