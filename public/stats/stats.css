@@ -153,7 +153,7 @@ body.hp-open { overflow: hidden; }
 .fg .fg-g { background: #2f62c9; }
 .fg .fg-g.sg { background: #c9a227; color: #111; }
 /* After the fairway and green: stacked bars + sankey */
-.sb-row { display: grid; grid-template-columns: minmax(130px, 200px) 1fr 52px; gap: 10px; align-items: center; margin: 7px 0; font-size: 14px; }
+.sb-row { display: grid; grid-template-columns: minmax(130px, 200px) 1fr 132px; gap: 10px; align-items: center; margin: 7px 0; font-size: 14px; }
 .sb { display: flex; height: 26px; border-radius: 7px; overflow: hidden; background: var(--bg); }
 .sb span { display: grid; place-items: center; font-size: 11.5px; font-weight: 800; color: #fff; min-width: 0; overflow: hidden; white-space: nowrap; }
 .sb-row .n { color: var(--muted); font-size: 12.5px; text-align: right; }
@@ -269,3 +269,5 @@ table.data > thead th { z-index: 2; }
 @media (max-width: 700px) { #map:has(.leaflet-popup) .leaflet-control-container { visibility: hidden; } }
 /* phone: the label and count go above a full-width bar */
 @media (max-width: 700px) { .sb-row { grid-template-columns: 1fr auto; gap: 3px 10px; margin: 10px 0; } .sb-row .sb { grid-column: 1 / -1; grid-row: 2; } }
+.sb[data-tip] { cursor: pointer; } .sb-row .n b { color: var(--ink); }
+.sb-tip { display: grid; grid-template-columns: auto 1fr auto auto; gap: 5px 12px; align-items: center; max-width: 260px; margin-top: 6px; } .sb-tip i { width: 12px; height: 12px; border-radius: 3px; } .sb-tip b, .sb-tip b + span { text-align: right; font-variant-numeric: tabular-nums; }

@@ -221,7 +221,10 @@ function flow(holes, par3 = false) {
   const rows = par3 ? FLOW_APP3.map(([a, al]) => [al, hs.filter(h => flowApp(h) === a)]) : FLOW_TEE.flatMap(([t]) => FLOW_APP.map(([a, al]) => [`${t === "fw" ? "Fairway" : "Missed fairway"} → ${al}`, hs.filter(h => flowTee(h) === t && flowApp(h) === a)]));
   return rows.map(([l, g]) => {
     const c = Object.fromEntries(outs.map(([k]) => [k, g.filter(h => flowOut(h) === k).length]));
-    return `<div class="sb-row"><span>${l}</span><div class="sb">${outs.map(([k, kl, col]) => c[k] ? `<span style="flex:${c[k]};${k === "eagle" ? "min-width:5px;" : ""}background:${col}" title="${kl}: ${c[k]} of ${g.length}">${c[k] / g.length >= .06 ? pctR(c[k], g.length) : ""}</span>` : "").join("")}</div><span class="n">${g.length}</span></div>`;
+    // An eagle or birdie slice too thin for a number gets its count beside the total. Tapping (or pointing at) the bar lists everything.
+    const thin = outs.filter(([k]) => (k === "eagle" || k === "good") && c[k] && c[k] / g.length < .06).map(([k, kl]) => `<b>${c[k]} ${kl.toLowerCase()}${c[k] === 1 ? "" : "s"}</b> · `).join("");
+    const all = `<p><b>${l}</b><br>${g.length.toLocaleString()} hole${g.length === 1 ? "" : "s"}</p><div class="sb-tip">${outs.map(([k, kl, col]) => `<i style="background:${col}"></i><span>${kl}</span><b>${c[k].toLocaleString()}</b><span>${c[k] && c[k] / g.length < .01 ? `${fmt(100 * c[k] / g.length, 1)}%` : pctR(c[k], g.length)}</span>`).join("")}</div>`;
+    return `<div class="sb-row"><span>${l}</span><div class="sb" ${g.length ? tipAttr(all) : ""}>${outs.map(([k, kl, col]) => c[k] ? `<span style="flex:${c[k]};${k === "eagle" || k === "good" ? "min-width:4px;" : ""}background:${col}">${c[k] / g.length >= .06 ? pctR(c[k], g.length) : ""}</span>` : "").join("")}</div><span class="n">${thin}${g.length.toLocaleString()}</span></div>`;
   }).join("") + flowKey(outs);
 }
 // Sankey: tee shot → approach → result (par 4s/5s), or tee shot → result (par 3s). Band width = number of holes.
