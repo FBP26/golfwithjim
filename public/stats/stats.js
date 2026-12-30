@@ -2,7 +2,7 @@ import { rememberCourse, loadData, cachedData, expand, resultName, RESULTS, toPa
 import { esriTile, wantsSummer, choosePhotos, photoDates, summerSet, nativeZoom } from "./photos.js?v=20261229f";
 import { drawHolePicture } from "./hole-pic.js?v=20261229c";
 import { withPublished } from "./hole-lines.js?v=20261229p";
-import { makeGolferViews } from "./golfer.js?v=20261229y";
+import { makeGolferViews } from "./golfer.js?v=20261229z";
 
 const $ = s => document.querySelector(s);
 const COLORS = { eagle: "var(--eagle)", birdie: "var(--birdie)", par: "#7f9c8a", bogey: "#e9b679", double: "var(--double)", triple: "var(--triple)" };
@@ -289,8 +289,18 @@ function roundsView() {
       ${rounds.slice(0, 600).map(r => { const c = resultCounts(r.holes); return `<tr class="clickable" data-round="${rid(r)}"><td class="d">${fmtDate(r.date)}</td><td>${esc(r.player)}</td><td>${esc(r.course)}</td><td>${esc(r.tees)}</td><td class="n">${r.count}</td><td class="n"><b>${r.score}</b></td><td class="n">${r.par}</td><td class="n">${toPar(r.score - r.par)}</td>${RESULTS.map(k => `<td class="n">${c[k] || ""}</td>`).join("")}</tr>`; }).join("")}
       </tbody></table></div>${rounds.length > 600 ? `<p class="muted">Showing 600 of ${rounds.length}. Narrow the filters to see more.</p>` : ""}`)}`;
 }
+// The same, for a line on The best.
+function openLine(li) {
+  const was = li.nextElementSibling?.classList.contains("bd-x"); li.setAttribute("aria-expanded", String(!was));
+  if (was) { li.nextElementSibling.remove(); return; }
+  const r = cardById.get(li.dataset.round) || D.rounds.find(x => x.id === li.dataset.round);
+  li.insertAdjacentHTML("afterend", `<li class="bd-x"><div class="xp">${scorecard(r, 0, "score")}${roundStrip(r)}</div></li>`);
+}
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.("li[data-round]")) { e.preventDefault(); openLine(e.target); } });
 document.addEventListener("click", e => {
   const s = e.target.closest("[data-sort]"); if (s) { roundSort = s.dataset.sort; render(); return; }
+  if (e.target.closest("[data-gobest]")) { const best = document.querySelector("table.recs tr[data-round]"); if (best) { best.closest("details").open = true; if (!best.nextElementSibling?.classList.contains("expand")) best.click(); best.closest("details").scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
+  const li = e.target.closest("li[data-round]"); if (li) { openLine(li); return; }
   const row = e.target.closest("tr[data-round]"); if (!row) return;
   if (row.nextElementSibling?.classList.contains("expand")) { row.nextElementSibling.remove(); return; }
   const r = cardById.get(row.dataset.round) || D.rounds.find(x => x.id === row.dataset.round);

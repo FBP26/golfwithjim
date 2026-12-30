@@ -43,8 +43,8 @@ export function makeGolferViews(H) {
     const nineVs = halves.length ? top(other(halves, Math.min(...halves.map(over)), x => x === nine.x), over, true) : null; if (nineVs) add("Best nine vs par", toPar(nineVs.v), nineVs.x.r, `${nineVs.x.side}, ${nineVs.x.score} on a par ${nineVs.x.par}`);
     const birds = top(cards, r => r.holes.filter(h => h.diff < 0).length); if (birds?.v) add("Most birdies", birds.v, birds.x);
     const pars = top(cards, r => r.holes.filter(h => h.diff <= 0).length); if (pars?.v) add("Most pars or better", pars.v, pars.x);
-    const streak = top(cards, r => run(r, h => h.diff <= 0)); if (streak?.v > 1) add("Par-or-better streak", streak.v, streak.x);
-    const clean = top(cards, r => run(r, h => h.diff <= 1)); if (clean?.v > 1) add("No-doubles streak", clean.v, clean.x);
+    const streak = top(cards, r => run(r, h => h.diff <= 0)); if (streak?.v > 1) add("Par-or-better run", streak.v, streak.x);
+    const clean = top(cards, r => run(r, h => h.diff <= 1)); if (clean?.v > 1) add("Bogey-or-better run", clean.v, clean.x);
     const greens = top(full.filter(r => r.holes.filter(h => h.green != null).length >= 17), r => r.holes.filter(h => h.green && h.green !== "miss").length); if (greens?.v) add("Most greens hit", greens.v, greens.x);
     return out;
   }
@@ -80,7 +80,7 @@ export function makeGolferViews(H) {
     const tiles = [
       ["Handicap", hc?.index == null ? "–" : fmt(hc.index), hc?.index == null ? "Needs three rounds at rated tees." : `The average of the ${hc.use === 1 ? "best score" : `${hc.use} best scores`} from the last ${hc.of}, adjusted for how hard each course is. An estimate, not an official GHIN number. ${(() => { const l = handicapRows().filter(r => r.index != null), i = l.findIndex(r => r.p === p); return `${nth(i + 1)} lowest of ${plural(l.length, "golfer")}.`; })()} <button type="button" class="linkish" data-gohcp="${esc(p)}">See the rounds behind it</button>`],
       ["Average 18", fmt(s.avg18), full.length ? `Across ${plural(full.length, "full 18-hole round")}. ${rank(y, p, x => x.avg18, ok18, true) || `Ranked once there are ${minFull(y)} full rounds`}${rank(y, p, x => x.avg18, ok18, true) ? ` with ${minFull(y)} or more full rounds` : ""}.` : "No full 18-hole rounds in this stretch."],
-      ["Best 18", s.best?.score ?? "–", s.best ? `${esc(s.best.course)}, ${fmtDate(s.best.date)}: ${esc(summaryText(s.best))}. ${rank(y, p, x => x.best?.score, x => x.best, true)}.` : "No full 18-hole rounds in this stretch."],
+      ["Best 18", s.best?.score ?? "–", s.best ? `${esc(s.best.course)}, ${fmtDate(s.best.date)}: ${esc(summaryText(s.best))}. ${rank(y, p, x => x.best?.score, x => x.best, true)}. <button type="button" class="linkish" data-gobest>See the scorecard</button>` : "No full 18-hole rounds in this stretch."],
       ["Last 5 rounds", fmt(last5), recent.length ? `The average of the latest ${Math.min(5, recent.length)} full rounds, whatever stretch is picked above: ${recent.slice(0, 5).map(r => r.score).join(", ")}. The all-time average is ${fmt(avg(recent.map(r => r.score)))}.` : "No full rounds yet."],
       ["Rounds", s.n.toLocaleString(), `${plural(holes.length, "hole")} on ${plural(new Set(rounds.map(r => r.date)).size, "day")}, about ${Math.round(holes.reduce((t, h) => t + (h.yards || 0), 0) / 1760).toLocaleString()} miles of golf. ${rank(y, p, x => x.n, () => true)} for rounds played.`],
       ["Birdies or better", s.good.toLocaleString(), `${c.eagle ? `${plural(c.eagle, "eagle")} and ${plural(c.birdie, "birdie")}` : plural(c.birdie, "birdie")}: one every ${s.good ? Math.round(holes.length / s.good) : "–"} holes. ${rank(y, p, x => x.good / x.holes.length, x => x.holes.length >= 90)}${s.holes.length >= 90 ? " by how often." : ""}`],
@@ -151,7 +151,9 @@ export function makeGolferViews(H) {
   function leadersView() {
     // always the whole history: a year picked on another page doesn't carry over, because this page has no filters
     const y = "", S = summaries(y), min = minFull(y), latest = D.rounds.reduce((m, r) => r.date > m ? r.date : m, "");
-    const board = (title, note, list, row) => { const line = (x, i) => `<li><span class="bd-n">${i + 1}</span>${row(x)}</li>`; return `<section class="card board"><h2>${title}</h2><p class="explain">${note}</p>${list.length ? `<ol>${list.slice(0, 5).map(line).join("")}</ol>${list.length > 5 ? `<details><summary>Show more</summary><ol>${list.slice(5, 25).map((x, i) => line(x, i + 5)).join("")}</ol></details>` : ""}` : `<p class="muted">Nobody qualifies yet.</p>`}</section>`; };
+    // `one` gives the round a line is about: tapping that line opens its scorecard and hole pictures underneath.
+    const board = (title, note, list, row, one) => { const line = (x, i) => `<li${one ? ` class="opens" data-round="${rid(one(x))}" tabindex="0" role="button" aria-expanded="false"` : ""}><span class="bd-n">${i + 1}</span>${row(x)}</li>`; return `<section class="card board"><h2>${title}</h2><p class="explain">${note}</p>${list.length ? `<ol>${list.slice(0, 5).map(line).join("")}</ol>${list.length > 5 ? `<details><summary>Show more</summary><ol>${list.slice(5, 25).map((x, i) => line(x, i + 5)).join("")}</ol></details>` : ""}` : `<p class="muted">Nobody qualifies yet.</p>`}</section>`; };
+    const rbar = (p, v, sub) => `<span class="bd-w"><b class="bd-p">${esc(p)}</b><small>${sub}</small></span><b>${v}</b>`;
     const bar = (p, v, sub = "") => `<span class="bd-w">${who(p)}${sub ? `<small>${sub}</small>` : ""}</span><b>${v}</b>`;
     const by = (val, ok, low) => S.filter(s => ok(s) && Number.isFinite(val(s))).sort((a, b) => (low ? val(a) - val(b) : val(b) - val(a)) || b.n - a.n);
     const lowest = S.flatMap(s => s.full).sort((a, b) => byBest(a, b) || a.date.localeCompare(b.date)), nine = S.flatMap(s => nines(s.rounds)).sort((a, b) => a.score - b.score || b.par - a.par || a.r.date.localeCompare(b.r.date));
@@ -162,19 +164,19 @@ export function makeGolferViews(H) {
     const rare = S.flatMap(s => s.holes).filter(h => h.diff <= -2 || h.score === 1).sort((a, b) => b.round.date.localeCompare(a.round.date));
     const recs = new Map(); for (const r of S.flatMap(s => s.full)) { const b = recs.get(r.course); if (!b || byBest(r, b) < 0 || (r.score === b.score && r.par === b.par && r.date < b.date)) recs.set(r.course, r); }
     const at = r => `${esc(r.course)}, ${fmtDate(r.date)}`;
-    return `<p class="lead">The best of the group since 2017: ${D.rounds.length.toLocaleString()} rounds, the latest on ${fmtDate(latest)}. Tap a name for that golfer's stats.</p>
+    return `<p class="lead">The best of the group since 2017: ${D.rounds.length.toLocaleString()} rounds, the latest on ${fmtDate(latest)}. Tap an underlined name for that golfer's stats, or a line with a course and date to open that round.</p>
     <div class="boards">
-      ${board("Lowest rounds", "Best 18-hole scores.", lowest, r => bar(r.player, r.score, at(r)))}
-      ${board("Best rounds vs par", "Fewest strokes over par for 18, so the par 70 courses don't get a head start.", S.flatMap(s => s.full).sort((a, b) => (a.score - a.par) - (b.score - b.par) || a.score - b.score || a.date.localeCompare(b.date)), r => bar(r.player, toPar(r.score - r.par), `${r.score} at ${at(r)}`))}
+      ${board("Lowest rounds", "Best 18-hole scores.", lowest, r => rbar(r.player, r.score, at(r)), r => r)}
+      ${board("Best rounds vs par", "Fewest strokes over par for 18, so the par 70 courses don't get a head start.", S.flatMap(s => s.full).sort((a, b) => (a.score - a.par) - (b.score - b.par) || a.score - b.score || a.date.localeCompare(b.date)), r => rbar(r.player, toPar(r.score - r.par), `${r.score} at ${at(r)}`), r => r)}
       ${board("Best average", `Average 18-hole score, ${min} or more full rounds.`, by(s => s.avg18, s => s.full.length >= min, true), s => bar(s.p, fmt(s.avg18), plural(s.full.length, "round")))}
       ${board("Lowest handicaps", "Estimated index right now, for golfers who played in the last year.", hc, r => bar(r.p, fmt(r.index), `best ${r.use} of ${r.of}`))}
       ${board("Most birdies or better", "Total birdies and eagles.", by(s => s.good, s => s.good > 0), s => bar(s.p, s.good, `one every ${Math.round(s.holes.length / s.good)} holes`))}
       ${board("Most improved", `Average 18 in ${yr} compared with ${yr - 1}, 5 or more full rounds each year.`, improved, x => bar(x.p, `${fmt(x.d)} better`, `${fmt(x.a)} to ${fmt(x.b)}`))}
-      ${board("Lowest nines", "Best front or back nine in any round.", nine, x => bar(x.r.player, x.score, `${x.side}, ${at(x.r)}`))}
+      ${board("Lowest nines", "Best front or back nine in any round.", nine, x => rbar(x.r.player, x.score, `${x.side}, ${at(x.r)}`), x => x.r)}
       ${board("Greens in regulation", "Share of tracked greens hit, 72 or more holes.", by(s => s.gir, s => s.a.girN >= 72), s => bar(s.p, pct(s.a.gir, s.a.girN), `${s.a.gir} of ${s.a.girN}`))}
       ${board("Fairways hit", "Share of tracked fairways hit, 50 or more holes.", by(s => s.fir, s => s.a.firN >= 50), s => bar(s.p, pct(s.a.fir, s.a.firN), `${s.a.fir} of ${s.a.firN}`))}
-      ${board("Hot streaks", "Most holes in a row at par or better, in one round.", runs.filter(x => x.v > 1), x => bar(x.r.player, x.v, at(x.r)))}
-      ${board("Birdie days", "Most birdies or better in one round.", birdDay.filter(x => x.v), x => bar(x.r.player, x.v, at(x.r)))}
+      ${board("Hot streaks", "Most holes in a row at par or better, in one round.", runs.filter(x => x.v > 1), x => rbar(x.r.player, x.v, at(x.r)), x => x.r)}
+      ${board("Birdie days", "Most birdies or better in one round.", birdDay.filter(x => x.v), x => rbar(x.r.player, x.v, at(x.r)), x => x.r)}
       ${board("Fewest blow-ups", `Doubles or worse per 18 holes, ${min} or more full rounds.`, by(s => s.doubles, s => s.full.length >= min, true), s => bar(s.p, fmt(s.doubles), plural(s.full.length, "round")))}
       ${board("Most rounds", "Who plays the most.", by(s => s.n, () => true), s => bar(s.p, s.n, plural(s.holes.length, "hole")))}
     </div>

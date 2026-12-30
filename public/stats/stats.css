@@ -302,3 +302,12 @@ table.data > thead th { z-index: 2; }
 }
 @media (max-width: 700px) { table.data.fit.recs > tbody > tr:not(.expand) > td:first-child { white-space: nowrap; } table.data.fit.recs > tbody > tr:not(.expand) > td.one { width: 100%; } }
 @media (max-width: 700px) { table.data.fit.bestholes td .muted { font-size: 11.5px; letter-spacing: -.01em; white-space: nowrap; } }
+/* The best: lines about one round open it underneath */
+.board li.opens { cursor: pointer; } .bd-p { font-weight: 700; }
+.board li.opens::after { content: "⌄"; color: var(--brand2); font-weight: 700; line-height: 1; transform: translateY(-3px); flex: none; } .board li.opens[aria-expanded="true"]::after { transform: rotate(180deg) translateY(-3px); }
+@media (hover: hover) { .board li.opens:hover { background: var(--brand-soft); } }
+.board li.bd-x { display: block; border-top: 0; padding: 2px 0 12px; }
+.bd-x .xp { position: static; } .bd-x .scorecard { width: 100%; font-size: 14px; } .bd-x .scorecard th, .bd-x .scorecard td { min-width: 0; padding: 6px 1px; } .bd-x .scorecard th { font-size: 11.5px; } .bd-x .scorecard th:first-child { max-width: 66px; padding-inline: 3px; overflow-wrap: anywhere; }
+.bd-x .rstrip { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.bd-x .xp { font-size: 14px; }
+details.sec { scroll-margin-top: 76px; } @media (max-width: 700px) { details.sec { scroll-margin-top: calc(12px + env(safe-area-inset-top, 0px)); } }
